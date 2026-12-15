@@ -5,6 +5,7 @@ using UnityEngine;
 // Simple 2D Tetris prototype. It builds its own board, camera and blocks at runtime.
 // Solo or 2-player split screen. Speed goes up as you clear lines.
 // Ghost blocks show where the falling piece will land.
+// Hold left or right to keep the piece moving.
 // Controls solo: Arrows or WASD, Space = hard drop, Esc/P = pause.
 // Controls 2 players: P1 = A/D move, W rotate, S drop, Space hard drop.
 //                     P2 = Arrows, RightShift hard drop.
@@ -14,6 +15,8 @@ public class TetrisGame : MonoBehaviour
     const int Height = 20;
     const string LeaderboardKey = "Tetris.Leaderboard";
     const int LeaderboardSize = 5;
+    const float RepeatDelay = 0.18f;   // wait before a held key repeats
+    const float RepeatRate = 0.055f;   // time between repeats
 
     enum State { Menu, Difficulty, Settings, Leaderboard, Playing, Paused, GameOver }
 
@@ -22,6 +25,51 @@ public class TetrisGame : MonoBehaviour
         public SpriteRenderer sr;
         public Vector3 velocity;
         public float life;
+    }
+
+    // A key that fires on the first press, then fires again while it is held.
+    class HoldKey
+    {
+        readonly KeyCode[] keys;
+        float timer;
+
+        public HoldKey(params KeyCode[] k)
+        {
+            keys = k;
+        }
+
+        public void Reset()
+        {
+            timer = 0f;
+        }
+
+        public bool Trigger()
+        {
+            bool down = false;
+            bool held = false;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (Input.GetKeyDown(keys[i])) down = true;
+                if (Input.GetKey(keys[i])) held = true;
+            }
+            if (down)
+            {
+                timer = 0f;
+                return true;
+            }
+            if (!held)
+            {
+                timer = 0f;
+                return false;
+            }
+            timer += Time.deltaTime;
+            if (timer >= RepeatDelay)
+            {
+                timer -= RepeatRate;
+                return true;
+            }
+            return false;
+        }
     }
 
     class Player
@@ -73,6 +121,15 @@ public class TetrisGame : MonoBehaviour
     GUIStyle buttonStyle;
     GUIStyle smallStyle;
     GUIStyle centerStyle;
+    GUIStyle panelStyle;
+    Texture2D glowTex;
+
+    readonly HoldKey soloLeft = new HoldKey(KeyCode.LeftArrow, KeyCode.A);
+    readonly HoldKey soloRight = new HoldKey(KeyCode.RightArrow, KeyCode.D);
+    readonly HoldKey p1Left = new HoldKey(KeyCode.A);
+    readonly HoldKey p1Right = new HoldKey(KeyCode.D);
+    readonly HoldKey p2Left = new HoldKey(KeyCode.LeftArrow);
+    readonly HoldKey p2Right = new HoldKey(KeyCode.RightArrow);
 
     static readonly int[][,] Shapes = new int[][,]
     {
@@ -193,6 +250,7 @@ public class TetrisGame : MonoBehaviour
         baseFallInterval = DifficultyIntervals[difficultyIndex];
         resultText = string.Empty;
         scoreSaved = false;
+        ResetRepeats();
 
         foreach (Player old in players)
         {
@@ -536,6 +594,7 @@ public class TetrisGame : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P))
             {
                 state = State.Paused;
+                ResetRepeats();
                 return;
             }
 
@@ -564,7 +623,11 @@ public class TetrisGame : MonoBehaviour
 
         if (state == State.Paused)
         {
-            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) state = State.Playing;
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P))
+            {
+                state = State.Playing;
+                ResetRepeats();
+            }
             return;
         }
 
@@ -574,11 +637,21 @@ public class TetrisGame : MonoBehaviour
         }
     }
 
+    void ResetRepeats()
+    {
+        soloLeft.Reset();
+        soloRight.Reset();
+        p1Left.Reset();
+        p1Right.Reset();
+        p2Left.Reset();
+        p2Right.Reset();
+    }
+
     void HandleInputSolo()
     {
         Player p = players[0];
-        if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) MovePiece(p, -1, 0);
-        if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) MovePiece(p, 1, 0);
+        if (soloLeft.Trigger()) MovePiece(p, -1, 0);
+        if (soloRight.Trigger()) MovePiece(p, 1, 0);
         if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) RotatePiece(p);
         if (Input.GetKeyDown(KeyCode.Space)) HardDrop(p);
         if (Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S)) p.fallTimer += Time.deltaTime * 6f;
@@ -589,14 +662,14 @@ public class TetrisGame : MonoBehaviour
         Player p1 = players[0];
         Player p2 = players[1];
 
-        if (Input.GetKeyDown(KeyCode.A)) MovePiece(p1, -1, 0);
-        if (Input.GetKeyDown(KeyCode.D)) MovePiece(p1, 1, 0);
+        if (p1Left.Trigger()) MovePiece(p1, -1, 0);
+        if (p1Right.Trigger()) MovePiece(p1, 1, 0);
         if (Input.GetKeyDown(KeyCode.W)) RotatePiece(p1);
         if (Input.GetKeyDown(KeyCode.Space)) HardDrop(p1);
         if (Input.GetKey(KeyCode.S)) p1.fallTimer += Time.deltaTime * 6f;
 
-        if (Input.GetKeyDown(KeyCode.LeftArrow)) MovePiece(p2, -1, 0);
-        if (Input.GetKeyDown(KeyCode.RightArrow)) MovePiece(p2, 1, 0);
+        if (p2Left.Trigger()) MovePiece(p2, -1, 0);
+        if (p2Right.Trigger()) MovePiece(p2, 1, 0);
         if (Input.GetKeyDown(KeyCode.UpArrow)) RotatePiece(p2);
         if (Input.GetKeyDown(KeyCode.RightShift)) HardDrop(p2);
         if (Input.GetKey(KeyCode.DownArrow)) p2.fallTimer += Time.deltaTime * 6f;
@@ -713,6 +786,79 @@ public class TetrisGame : MonoBehaviour
         buttonStyle.normal.textColor = Color.white;
         buttonStyle.hover.textColor = new Color(1f, 0.9f, 0.4f);
         buttonStyle.active.textColor = new Color(0.4f, 0.9f, 1f);
+
+        // Dark menu design: soft dark panel and gradient buttons with a thin border.
+        panelStyle = new GUIStyle();
+        panelStyle.normal.background = MakeRoundedFill(64, 8,
+            new Color(0.085f, 0.09f, 0.11f), new Color(0.04f, 0.045f, 0.055f),
+            new Color(0.20f, 0.21f, 0.25f), 1.2f);
+        panelStyle.border = new RectOffset(12, 12, 12, 12);
+
+        buttonStyle.border = new RectOffset(10, 10, 10, 10);
+        buttonStyle.normal.background = MakeRoundedFill(48, 5,
+            new Color(0.27f, 0.28f, 0.32f), new Color(0.13f, 0.14f, 0.16f),
+            new Color(0.45f, 0.47f, 0.52f), 1.2f);
+        buttonStyle.hover.background = MakeRoundedFill(48, 5,
+            new Color(0.36f, 0.38f, 0.44f), new Color(0.19f, 0.20f, 0.24f),
+            new Color(0.90f, 0.75f, 0.32f), 1.2f);
+        buttonStyle.active.background = MakeRoundedFill(48, 5,
+            new Color(0.15f, 0.16f, 0.19f), new Color(0.24f, 0.25f, 0.30f),
+            new Color(0.98f, 0.82f, 0.36f), 1.2f);
+
+        glowTex = MakeGlow(64, new Color(1f, 0.78f, 0.25f));
+    }
+
+    // Rounded box with a vertical gradient and a thin border.
+    Texture2D MakeRoundedFill(int size, int radius, Color top, Color bottom, Color border, float borderPx)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+        tex.hideFlags = HideFlags.HideAndDontSave;
+        Color[] px = new Color[size * size];
+        float half = size * 0.5f;
+        float inner = half - radius - 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            Color fill = Color.Lerp(bottom, top, (y + 0.5f) / size);
+            for (int x = 0; x < size; x++)
+            {
+                float qx = Mathf.Max(Mathf.Abs(x + 0.5f - half) - inner, 0f);
+                float qy = Mathf.Max(Mathf.Abs(y + 0.5f - half) - inner, 0f);
+                float d = Mathf.Sqrt(qx * qx + qy * qy) - radius;
+                Color c = d > -borderPx ? border : fill;
+                c.a = Mathf.Clamp01(0.5f - d);
+                px[y * size + x] = c;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Soft round glow used behind the title.
+    Texture2D MakeGlow(int size, Color color)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+        tex.hideFlags = HideFlags.HideAndDontSave;
+        Color[] px = new Color[size * size];
+        float half = size * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - half) / half;
+                float dy = (y + 0.5f - half) / half;
+                float r = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                color.a = r * r * 0.45f;
+                px[y * size + x] = color;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
     }
 
     // Turns a world point into a screen rect for GUI labels.
@@ -736,7 +882,8 @@ public class TetrisGame : MonoBehaviour
                 float panelH = 500f;
                 float px = cx - panelW * 0.5f;
                 float py = Screen.height * 0.5f - panelH * 0.5f;
-                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none);
+                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
+                if (glowTex != null) GUI.DrawTexture(new Rect(px + panelW * 0.5f - 150f, py + 8f, 300f, 104f), glowTex);
                 UiLabel(new Rect(px, py + 24, panelW, 70), "TETRIS", bigStyle);
                 UiLabel(new Rect(px, py + 92, panelW, 26), "Creator: GameDev", titleStyle);
 
@@ -757,7 +904,7 @@ public class TetrisGame : MonoBehaviour
                 float panelH = 540f;
                 float px = cx - panelW * 0.5f;
                 float py = Screen.height * 0.5f - panelH * 0.5f;
-                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none);
+                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
                 UiLabel(new Rect(px, py + 16, panelW, 34), "SELECT DIFFICULTY", titleStyle);
 
                 // Mode switch.
@@ -791,7 +938,7 @@ public class TetrisGame : MonoBehaviour
                 float panelH = 380f;
                 float px = cx - panelW * 0.5f;
                 float py = Screen.height * 0.5f - panelH * 0.5f;
-                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none);
+                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
                 UiLabel(new Rect(px, py + 18, panelW, 34), "SETTINGS", titleStyle);
 
                 float bw = panelW - 100f;
@@ -820,7 +967,7 @@ public class TetrisGame : MonoBehaviour
                 float panelH = 460f;
                 float px = cx - panelW * 0.5f;
                 float py = Screen.height * 0.5f - panelH * 0.5f;
-                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none);
+                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
                 UiLabel(new Rect(px, py + 22, panelW, 40), "BEST SCORES", titleStyle);
 
                 if (leaderboard.Count == 0)
@@ -858,7 +1005,7 @@ public class TetrisGame : MonoBehaviour
                     float panelH = 300f;
                     float px = cx - panelW * 0.5f;
                     float py = Screen.height * 0.5f - panelH * 0.5f;
-                    GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none);
+                    GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
                     UiLabel(new Rect(px, py + 20, panelW, 50), "PAUSED", bigStyle);
 
                     float bw = panelW - 120f;
@@ -873,7 +1020,7 @@ public class TetrisGame : MonoBehaviour
                     float panelH = 440f;
                     float px = cx - panelW * 0.5f;
                     float py = Screen.height * 0.5f - panelH * 0.5f;
-                    GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none);
+                    GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
                     UiLabel(new Rect(px, py + 18, panelW, 56), resultText, bigStyle);
 
                     string scoreLine = string.Empty;
