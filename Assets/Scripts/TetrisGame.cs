@@ -14,12 +14,19 @@ public class TetrisGame : MonoBehaviour
     const int Width = 10;
     const int Height = 20;
     const string LeaderboardKey = "Tetris.Leaderboard";
-    const string ThemeKey = "Tetris.Theme";
+    const string ColorPrefsPrefix = "Tetris.Color.";
+    const string BlocksCustomKey = "Tetris.BlocksCustom";
     const int LeaderboardSize = 5;
     const float RepeatDelay = 0.18f;   // wait before a held key repeats
     const float RepeatRate = 0.055f;   // time between repeats
 
-    enum State { Menu, Difficulty, Settings, Leaderboard, Playing, Paused, GameOver }
+    enum State { Menu, Difficulty, Settings, Colors, ColorPicker, Leaderboard, Playing, Paused, GameOver }
+
+    // Color slots the player can change in Settings.
+    const int ColBackground = 0;
+    const int ColButtons = 1;
+    const int ColBlocks = 2;
+    const int ColTitle = 3;
 
     class Spark
     {
@@ -93,6 +100,25 @@ public class TetrisGame : MonoBehaviour
         public float panelX;
     }
 
+    static readonly string[] ColorNames = { "BACKGROUND", "BUTTONS", "BLOCKS", "TITLE" };
+    static readonly Color[] DefaultColors =
+    {
+        new Color(0.05f, 0.05f, 0.07f),   // background
+        new Color(0.20f, 0.21f, 0.25f),   // buttons
+        new Color(0.95f, 0.60f, 0.25f),   // blocks
+        new Color(1f, 0.85f, 0.35f)       // title
+    };
+    static readonly Color[] PresetColors =
+    {
+        new Color(0.90f, 0.22f, 0.22f), new Color(0.95f, 0.55f, 0.15f),
+        new Color(0.95f, 0.85f, 0.20f), new Color(0.30f, 0.80f, 0.35f),
+        new Color(0.20f, 0.80f, 0.85f), new Color(0.30f, 0.50f, 0.95f),
+        new Color(0.65f, 0.35f, 0.90f), new Color(0.95f, 0.45f, 0.70f),
+        new Color(0.95f, 0.95f, 0.95f), new Color(0.06f, 0.06f, 0.08f)
+    };
+    // Brightness steps that keep the 7 pieces different when one block color is used.
+    static readonly float[] BlockShades = { 1.0f, 0.80f, 0.90f, 1.12f, 0.72f, 0.86f, 0.98f };
+
     static readonly string[] DifficultyNames = { "EASY", "MEDIUM", "HARD", "GOD" };
     static readonly float[] DifficultyIntervals = { 0.85f, 0.55f, 0.35f, 0.0055f };
 
@@ -102,6 +128,10 @@ public class TetrisGame : MonoBehaviour
     Camera cam;
     Sprite blockSprite;
     Color[] palette;
+    Color[] basePalette;
+    readonly Color[] customColors = new Color[4];
+    bool blocksCustom;
+    int pickerIndex;
 
     float baseFallInterval = DifficultyIntervals[1];
     int difficultyIndex = 1;
@@ -111,7 +141,6 @@ public class TetrisGame : MonoBehaviour
     readonly List<int> leaderboard = new List<int>();
 
     bool particlesEnabled = true;
-    bool lightTheme;
     string resultText = string.Empty;
     bool scoreSaved;
 
@@ -123,6 +152,8 @@ public class TetrisGame : MonoBehaviour
     GUIStyle smallStyle;
     GUIStyle centerStyle;
     GUIStyle panelStyle;
+    GUIStyle blankButtonStyle;
+    Texture2D whiteTex;
     Texture2D glowTex;
     Texture2D panelBg;
     Texture2D buttonBg;
@@ -168,8 +199,11 @@ public class TetrisGame : MonoBehaviour
             gameFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         }
 
+        basePalette = new Color[7];
+        for (int i = 0; i < 7; i++) basePalette[i] = palette[i + 1];
+
         LoadLeaderboard();
-        lightTheme = PlayerPrefs.GetInt(ThemeKey, 0) == 1;
+        LoadColors();
         blockSprite = LoadBlockSprite();
         SetupCamera();
         ClearLeftovers();
@@ -798,81 +832,135 @@ public class TetrisGame : MonoBehaviour
         panelStyle.border = new RectOffset(12, 12, 12, 12);
         buttonStyle.border = new RectOffset(10, 10, 10, 10);
 
-        ApplyTheme();
+        blankButtonStyle = new GUIStyle(GUI.skin.button);
+        blankButtonStyle.normal.background = null;
+        blankButtonStyle.hover.background = null;
+        blankButtonStyle.active.background = null;
+        blankButtonStyle.border = new RectOffset();
+
+        whiteTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        whiteTex.SetPixel(0, 0, Color.white);
+        whiteTex.Apply();
+        whiteTex.hideFlags = HideFlags.HideAndDontSave;
+
+        ApplyColors();
     }
 
-    // Applies the dark or light colours to the scene, board and menu.
-    void ApplyTheme()
+    float Luminance(Color c)
     {
+        return 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
+    }
+
+    void LoadColors()
+    {
+        for (int i = 0; i < customColors.Length; i++)
+        {
+            Color c;
+            string hex = PlayerPrefs.GetString(ColorPrefsPrefix + i, string.Empty);
+            if (!string.IsNullOrEmpty(hex) && ColorUtility.TryParseHtmlString("#" + hex, out c))
+            {
+                customColors[i] = c;
+            }
+            else
+            {
+                customColors[i] = DefaultColors[i];
+            }
+        }
+        blocksCustom = PlayerPrefs.GetInt(BlocksCustomKey, 0) == 1;
+    }
+
+    // Applies the chosen colors to the scene, board, blocks and menu.
+    void ApplyColors()
+    {
+        Color bg = customColors[ColBackground];
+        Color btn = customColors[ColButtons];
+        Color title = customColors[ColTitle];
+        bool bgLight = Luminance(bg) > 0.55f;
+        Color contrast = bgLight ? new Color(0.08f, 0.09f, 0.13f) : Color.white;
+
         if (cam != null)
         {
-            cam.backgroundColor = lightTheme ? new Color(0.90f, 0.92f, 0.96f) : new Color(0.05f, 0.05f, 0.07f);
+            cam.backgroundColor = bg;
         }
         if (palette != null)
         {
-            palette[0] = lightTheme ? new Color(0.80f, 0.83f, 0.88f) : new Color(0.10f, 0.10f, 0.13f);
+            palette[0] = Color.Lerp(bg, contrast, 0.08f);
+            ApplyBlockPalette();
         }
 
-        if (lightTheme)
-        {
-            labelStyle.normal.textColor = new Color(0.10f, 0.11f, 0.16f);
-            smallStyle.normal.textColor = new Color(0.32f, 0.35f, 0.43f);
-            titleStyle.normal.textColor = new Color(0.15f, 0.28f, 0.60f);
-            bigStyle.normal.textColor = new Color(0.85f, 0.45f, 0.05f);
-            centerStyle.normal.textColor = labelStyle.normal.textColor;
-            buttonStyle.normal.textColor = new Color(0.10f, 0.11f, 0.16f);
-            buttonStyle.hover.textColor = new Color(0.80f, 0.38f, 0.00f);
-            buttonStyle.active.textColor = new Color(0.10f, 0.40f, 0.75f);
-        }
-        else
-        {
-            labelStyle.normal.textColor = Color.white;
-            smallStyle.normal.textColor = new Color(0.75f, 0.78f, 0.85f);
-            titleStyle.normal.textColor = new Color(0.75f, 0.85f, 1f);
-            bigStyle.normal.textColor = new Color(1f, 0.85f, 0.35f);
-            centerStyle.normal.textColor = labelStyle.normal.textColor;
-            buttonStyle.normal.textColor = Color.white;
-            buttonStyle.hover.textColor = new Color(1f, 0.9f, 0.4f);
-            buttonStyle.active.textColor = new Color(0.4f, 0.9f, 1f);
-        }
+        labelStyle.normal.textColor = contrast;
+        smallStyle.normal.textColor = Color.Lerp(contrast, bg, 0.30f);
+        titleStyle.normal.textColor = Color.Lerp(title, contrast, 0.30f);
+        bigStyle.normal.textColor = title;
+        centerStyle.normal.textColor = contrast;
+
+        bool btnLight = Luminance(btn) > 0.55f;
+        Color btnText = btnLight ? new Color(0.08f, 0.09f, 0.12f) : Color.white;
+        buttonStyle.normal.textColor = btnText;
+        buttonStyle.hover.textColor = btnText;
+        buttonStyle.active.textColor = btnText;
 
         DestroyThemeTextures();
-        if (lightTheme)
-        {
-            panelBg = MakeRoundedFill(64, 8,
-                new Color(0.99f, 0.99f, 1f), new Color(0.87f, 0.89f, 0.94f),
-                new Color(0.70f, 0.73f, 0.80f), 1.2f);
-            buttonBg = MakeRoundedFill(48, 5,
-                new Color(0.99f, 0.99f, 1f), new Color(0.84f, 0.86f, 0.91f),
-                new Color(0.65f, 0.68f, 0.76f), 1.2f);
-            buttonHoverBg = MakeRoundedFill(48, 5,
-                new Color(1f, 1f, 1f), new Color(0.92f, 0.94f, 0.98f),
-                new Color(0.90f, 0.52f, 0.08f), 1.2f);
-            buttonActiveBg = MakeRoundedFill(48, 5,
-                new Color(0.82f, 0.85f, 0.90f), new Color(0.93f, 0.95f, 0.98f),
-                new Color(0.95f, 0.62f, 0.15f), 1.2f);
-            glowTex = MakeGlow(64, new Color(1f, 0.72f, 0.25f));
-        }
-        else
-        {
-            panelBg = MakeRoundedFill(64, 8,
-                new Color(0.085f, 0.09f, 0.11f), new Color(0.04f, 0.045f, 0.055f),
-                new Color(0.20f, 0.21f, 0.25f), 1.2f);
-            buttonBg = MakeRoundedFill(48, 5,
-                new Color(0.27f, 0.28f, 0.32f), new Color(0.13f, 0.14f, 0.16f),
-                new Color(0.45f, 0.47f, 0.52f), 1.2f);
-            buttonHoverBg = MakeRoundedFill(48, 5,
-                new Color(0.36f, 0.38f, 0.44f), new Color(0.19f, 0.20f, 0.24f),
-                new Color(0.90f, 0.75f, 0.32f), 1.2f);
-            buttonActiveBg = MakeRoundedFill(48, 5,
-                new Color(0.15f, 0.16f, 0.19f), new Color(0.24f, 0.25f, 0.30f),
-                new Color(0.98f, 0.82f, 0.36f), 1.2f);
-            glowTex = MakeGlow(64, new Color(1f, 0.78f, 0.25f));
-        }
+        panelBg = MakeRoundedFill(64, 8,
+            Color.Lerp(bg, contrast, 0.06f), Color.Lerp(bg, Color.black, 0.20f),
+            Color.Lerp(bg, contrast, 0.20f), 1.2f);
+        buttonBg = MakeRoundedFill(48, 5,
+            Color.Lerp(btn, Color.white, 0.20f), Color.Lerp(btn, Color.black, 0.42f),
+            Color.Lerp(btn, Color.white, 0.42f), 1.2f);
+        buttonHoverBg = MakeRoundedFill(48, 5,
+            Color.Lerp(btn, Color.white, 0.34f), Color.Lerp(btn, Color.black, 0.12f),
+            Color.Lerp(btn, Color.white, 0.62f), 1.2f);
+        buttonActiveBg = MakeRoundedFill(48, 5,
+            Color.Lerp(btn, Color.black, 0.30f), Color.Lerp(btn, Color.black, 0.05f),
+            Color.Lerp(btn, Color.white, 0.50f), 1.2f);
+        glowTex = MakeGlow(64, title);
         panelStyle.normal.background = panelBg;
         buttonStyle.normal.background = buttonBg;
         buttonStyle.hover.background = buttonHoverBg;
         buttonStyle.active.background = buttonActiveBg;
+    }
+
+    // Uses the chosen block color, with a small shade change for each piece.
+    void ApplyBlockPalette()
+    {
+        if (basePalette == null) return;
+        if (!blocksCustom)
+        {
+            for (int i = 0; i < 7; i++) palette[i + 1] = basePalette[i];
+            return;
+        }
+        Color blocks = customColors[ColBlocks];
+        for (int i = 0; i < 7; i++)
+        {
+            float s = BlockShades[i];
+            palette[i + 1] = new Color(
+                Mathf.Clamp01(blocks.r * s), Mathf.Clamp01(blocks.g * s), Mathf.Clamp01(blocks.b * s), 1f);
+        }
+    }
+
+    void OnColorChanged()
+    {
+        if (pickerIndex == ColBlocks)
+        {
+            blocksCustom = true;
+            PlayerPrefs.SetInt(BlocksCustomKey, 1);
+        }
+        PlayerPrefs.SetString(ColorPrefsPrefix + pickerIndex, ColorUtility.ToHtmlStringRGB(customColors[pickerIndex]));
+        PlayerPrefs.Save();
+        ApplyColors();
+    }
+
+    void ResetColors()
+    {
+        for (int i = 0; i < customColors.Length; i++)
+        {
+            customColors[i] = DefaultColors[i];
+            PlayerPrefs.DeleteKey(ColorPrefsPrefix + i);
+        }
+        blocksCustom = false;
+        PlayerPrefs.DeleteKey(BlocksCustomKey);
+        PlayerPrefs.Save();
+        ApplyColors();
     }
 
     void DestroyThemeTextures()
@@ -887,14 +975,6 @@ public class TetrisGame : MonoBehaviour
         buttonHoverBg = null;
         buttonActiveBg = null;
         glowTex = null;
-    }
-
-    void ToggleTheme()
-    {
-        lightTheme = !lightTheme;
-        PlayerPrefs.SetInt(ThemeKey, lightTheme ? 1 : 0);
-        PlayerPrefs.Save();
-        ApplyTheme();
     }
 
     // Rounded box with a vertical gradient and a thin border.
@@ -1039,10 +1119,9 @@ public class TetrisGame : MonoBehaviour
                     particlesEnabled = !particlesEnabled;
                 }
 
-                string themeText = "THEME: " + (lightTheme ? "LIGHT" : "DARK");
-                if (GUI.Button(new Rect(bx, py + 146f, bw, 52f), themeText, buttonStyle))
+                if (GUI.Button(new Rect(bx, py + 146f, bw, 52f), "CUSTOMIZE COLORS", buttonStyle))
                 {
-                    ToggleTheme();
+                    state = State.Colors;
                 }
 
                 if (GUI.Button(new Rect(bx, py + 212f, bw, 52f), "RESET LEADERBOARD", buttonStyle))
@@ -1053,6 +1132,91 @@ public class TetrisGame : MonoBehaviour
                 }
 
                 if (GUI.Button(new Rect(bx, py + panelH - 74f, bw, 46f), "BACK", buttonStyle)) state = State.Menu;
+                break;
+            }
+
+            case State.Colors:
+            {
+                float panelW = 460f;
+                float panelH = 500f;
+                float px = cx - panelW * 0.5f;
+                float py = Screen.height * 0.5f - panelH * 0.5f;
+                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
+                UiLabel(new Rect(px, py + 18, panelW, 34), "CUSTOMIZE COLORS", titleStyle);
+
+                float bw = panelW - 100f;
+                float bx = px + 50f;
+                for (int i = 0; i < ColorNames.Length; i++)
+                {
+                    if (GUI.Button(new Rect(bx, py + 72f + i * 62f, bw, 50f), ColorNames[i], buttonStyle))
+                    {
+                        pickerIndex = i;
+                        state = State.ColorPicker;
+                    }
+                }
+
+                if (GUI.Button(new Rect(bx, py + 326f, bw, 48f), "RESET COLORS", buttonStyle)) ResetColors();
+                if (GUI.Button(new Rect(bx, py + panelH - 68f, bw, 46f), "BACK", buttonStyle)) state = State.Settings;
+                break;
+            }
+
+            case State.ColorPicker:
+            {
+                float panelW = 520f;
+                float panelH = 480f;
+                float px = cx - panelW * 0.5f;
+                float py = Screen.height * 0.5f - panelH * 0.5f;
+                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
+                UiLabel(new Rect(px, py + 16, panelW, 34), ColorNames[pickerIndex], titleStyle);
+
+                Color c = customColors[pickerIndex];
+
+                // Preview swatch.
+                GUI.color = c;
+                GUI.DrawTexture(new Rect(px + 60, py + 58, panelW - 120, 66), whiteTex);
+                GUI.color = Color.white;
+
+                // Red, green and blue sliders.
+                string[] channel = { "R", "G", "B" };
+                for (int k = 0; k < 3; k++)
+                {
+                    float y = py + 146f + k * 54f;
+                    float val = k == 0 ? c.r : (k == 1 ? c.g : c.b);
+                    UiLabel(new Rect(px + 60, y, 30, 30), channel[k], labelStyle);
+                    float nv = GUI.HorizontalSlider(new Rect(px + 100, y + 8f, panelW - 230, 20), val, 0f, 1f);
+                    if (Mathf.Abs(nv - val) > 0.0005f)
+                    {
+                        if (k == 0) c.r = nv; else if (k == 1) c.g = nv; else c.b = nv;
+                        c.a = 1f;
+                        customColors[pickerIndex] = c;
+                        OnColorChanged();
+                    }
+                    UiLabel(new Rect(px + panelW - 110, y, 60, 30), Mathf.RoundToInt(val * 255f).ToString(), labelStyle);
+                }
+
+                // Quick color choices.
+                float sw = 34f;
+                float gap = 6f;
+                float total = PresetColors.Length * sw + (PresetColors.Length - 1) * gap;
+                float sx = px + (panelW - total) * 0.5f;
+                float sy = py + 322f;
+                for (int i = 0; i < PresetColors.Length; i++)
+                {
+                    Rect r = new Rect(sx + i * (sw + gap), sy, sw, 30f);
+                    GUI.color = c;
+                    GUI.DrawTexture(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), whiteTex);
+                    GUI.color = PresetColors[i];
+                    GUI.DrawTexture(r, whiteTex);
+                    GUI.color = Color.white;
+                    if (GUI.Button(r, GUIContent.none, blankButtonStyle))
+                    {
+                        customColors[pickerIndex] = PresetColors[i];
+                        c = PresetColors[i];
+                        OnColorChanged();
+                    }
+                }
+
+                if (GUI.Button(new Rect(px + 60, py + panelH - 70f, panelW - 120, 46f), "BACK", buttonStyle)) state = State.Colors;
                 break;
             }
 
