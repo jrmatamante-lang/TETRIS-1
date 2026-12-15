@@ -14,6 +14,7 @@ public class TetrisGame : MonoBehaviour
     const int Width = 10;
     const int Height = 20;
     const string LeaderboardKey = "Tetris.Leaderboard";
+    const string ThemeKey = "Tetris.Theme";
     const int LeaderboardSize = 5;
     const float RepeatDelay = 0.18f;   // wait before a held key repeats
     const float RepeatRate = 0.055f;   // time between repeats
@@ -110,6 +111,7 @@ public class TetrisGame : MonoBehaviour
     readonly List<int> leaderboard = new List<int>();
 
     bool particlesEnabled = true;
+    bool lightTheme;
     string resultText = string.Empty;
     bool scoreSaved;
 
@@ -122,6 +124,10 @@ public class TetrisGame : MonoBehaviour
     GUIStyle centerStyle;
     GUIStyle panelStyle;
     Texture2D glowTex;
+    Texture2D panelBg;
+    Texture2D buttonBg;
+    Texture2D buttonHoverBg;
+    Texture2D buttonActiveBg;
 
     readonly HoldKey soloLeft = new HoldKey(KeyCode.LeftArrow, KeyCode.A);
     readonly HoldKey soloRight = new HoldKey(KeyCode.RightArrow, KeyCode.D);
@@ -163,6 +169,7 @@ public class TetrisGame : MonoBehaviour
         }
 
         LoadLeaderboard();
+        lightTheme = PlayerPrefs.GetInt(ThemeKey, 0) == 1;
         blockSprite = LoadBlockSprite();
         SetupCamera();
         ClearLeftovers();
@@ -787,25 +794,107 @@ public class TetrisGame : MonoBehaviour
         buttonStyle.hover.textColor = new Color(1f, 0.9f, 0.4f);
         buttonStyle.active.textColor = new Color(0.4f, 0.9f, 1f);
 
-        // Dark menu design: soft dark panel and gradient buttons with a thin border.
         panelStyle = new GUIStyle();
-        panelStyle.normal.background = MakeRoundedFill(64, 8,
-            new Color(0.085f, 0.09f, 0.11f), new Color(0.04f, 0.045f, 0.055f),
-            new Color(0.20f, 0.21f, 0.25f), 1.2f);
         panelStyle.border = new RectOffset(12, 12, 12, 12);
-
         buttonStyle.border = new RectOffset(10, 10, 10, 10);
-        buttonStyle.normal.background = MakeRoundedFill(48, 5,
-            new Color(0.27f, 0.28f, 0.32f), new Color(0.13f, 0.14f, 0.16f),
-            new Color(0.45f, 0.47f, 0.52f), 1.2f);
-        buttonStyle.hover.background = MakeRoundedFill(48, 5,
-            new Color(0.36f, 0.38f, 0.44f), new Color(0.19f, 0.20f, 0.24f),
-            new Color(0.90f, 0.75f, 0.32f), 1.2f);
-        buttonStyle.active.background = MakeRoundedFill(48, 5,
-            new Color(0.15f, 0.16f, 0.19f), new Color(0.24f, 0.25f, 0.30f),
-            new Color(0.98f, 0.82f, 0.36f), 1.2f);
 
-        glowTex = MakeGlow(64, new Color(1f, 0.78f, 0.25f));
+        ApplyTheme();
+    }
+
+    // Applies the dark or light colours to the scene, board and menu.
+    void ApplyTheme()
+    {
+        if (cam != null)
+        {
+            cam.backgroundColor = lightTheme ? new Color(0.90f, 0.92f, 0.96f) : new Color(0.05f, 0.05f, 0.07f);
+        }
+        if (palette != null)
+        {
+            palette[0] = lightTheme ? new Color(0.80f, 0.83f, 0.88f) : new Color(0.10f, 0.10f, 0.13f);
+        }
+
+        if (lightTheme)
+        {
+            labelStyle.normal.textColor = new Color(0.10f, 0.11f, 0.16f);
+            smallStyle.normal.textColor = new Color(0.32f, 0.35f, 0.43f);
+            titleStyle.normal.textColor = new Color(0.15f, 0.28f, 0.60f);
+            bigStyle.normal.textColor = new Color(0.85f, 0.45f, 0.05f);
+            centerStyle.normal.textColor = labelStyle.normal.textColor;
+            buttonStyle.normal.textColor = new Color(0.10f, 0.11f, 0.16f);
+            buttonStyle.hover.textColor = new Color(0.80f, 0.38f, 0.00f);
+            buttonStyle.active.textColor = new Color(0.10f, 0.40f, 0.75f);
+        }
+        else
+        {
+            labelStyle.normal.textColor = Color.white;
+            smallStyle.normal.textColor = new Color(0.75f, 0.78f, 0.85f);
+            titleStyle.normal.textColor = new Color(0.75f, 0.85f, 1f);
+            bigStyle.normal.textColor = new Color(1f, 0.85f, 0.35f);
+            centerStyle.normal.textColor = labelStyle.normal.textColor;
+            buttonStyle.normal.textColor = Color.white;
+            buttonStyle.hover.textColor = new Color(1f, 0.9f, 0.4f);
+            buttonStyle.active.textColor = new Color(0.4f, 0.9f, 1f);
+        }
+
+        DestroyThemeTextures();
+        if (lightTheme)
+        {
+            panelBg = MakeRoundedFill(64, 8,
+                new Color(0.99f, 0.99f, 1f), new Color(0.87f, 0.89f, 0.94f),
+                new Color(0.70f, 0.73f, 0.80f), 1.2f);
+            buttonBg = MakeRoundedFill(48, 5,
+                new Color(0.99f, 0.99f, 1f), new Color(0.84f, 0.86f, 0.91f),
+                new Color(0.65f, 0.68f, 0.76f), 1.2f);
+            buttonHoverBg = MakeRoundedFill(48, 5,
+                new Color(1f, 1f, 1f), new Color(0.92f, 0.94f, 0.98f),
+                new Color(0.90f, 0.52f, 0.08f), 1.2f);
+            buttonActiveBg = MakeRoundedFill(48, 5,
+                new Color(0.82f, 0.85f, 0.90f), new Color(0.93f, 0.95f, 0.98f),
+                new Color(0.95f, 0.62f, 0.15f), 1.2f);
+            glowTex = MakeGlow(64, new Color(1f, 0.72f, 0.25f));
+        }
+        else
+        {
+            panelBg = MakeRoundedFill(64, 8,
+                new Color(0.085f, 0.09f, 0.11f), new Color(0.04f, 0.045f, 0.055f),
+                new Color(0.20f, 0.21f, 0.25f), 1.2f);
+            buttonBg = MakeRoundedFill(48, 5,
+                new Color(0.27f, 0.28f, 0.32f), new Color(0.13f, 0.14f, 0.16f),
+                new Color(0.45f, 0.47f, 0.52f), 1.2f);
+            buttonHoverBg = MakeRoundedFill(48, 5,
+                new Color(0.36f, 0.38f, 0.44f), new Color(0.19f, 0.20f, 0.24f),
+                new Color(0.90f, 0.75f, 0.32f), 1.2f);
+            buttonActiveBg = MakeRoundedFill(48, 5,
+                new Color(0.15f, 0.16f, 0.19f), new Color(0.24f, 0.25f, 0.30f),
+                new Color(0.98f, 0.82f, 0.36f), 1.2f);
+            glowTex = MakeGlow(64, new Color(1f, 0.78f, 0.25f));
+        }
+        panelStyle.normal.background = panelBg;
+        buttonStyle.normal.background = buttonBg;
+        buttonStyle.hover.background = buttonHoverBg;
+        buttonStyle.active.background = buttonActiveBg;
+    }
+
+    void DestroyThemeTextures()
+    {
+        if (panelBg != null) Destroy(panelBg);
+        if (buttonBg != null) Destroy(buttonBg);
+        if (buttonHoverBg != null) Destroy(buttonHoverBg);
+        if (buttonActiveBg != null) Destroy(buttonActiveBg);
+        if (glowTex != null) Destroy(glowTex);
+        panelBg = null;
+        buttonBg = null;
+        buttonHoverBg = null;
+        buttonActiveBg = null;
+        glowTex = null;
+    }
+
+    void ToggleTheme()
+    {
+        lightTheme = !lightTheme;
+        PlayerPrefs.SetInt(ThemeKey, lightTheme ? 1 : 0);
+        PlayerPrefs.Save();
+        ApplyTheme();
     }
 
     // Rounded box with a vertical gradient and a thin border.
@@ -950,7 +1039,13 @@ public class TetrisGame : MonoBehaviour
                     particlesEnabled = !particlesEnabled;
                 }
 
-                if (GUI.Button(new Rect(bx, py + 146f, bw, 52f), "RESET LEADERBOARD", buttonStyle))
+                string themeText = "THEME: " + (lightTheme ? "LIGHT" : "DARK");
+                if (GUI.Button(new Rect(bx, py + 146f, bw, 52f), themeText, buttonStyle))
+                {
+                    ToggleTheme();
+                }
+
+                if (GUI.Button(new Rect(bx, py + 212f, bw, 52f), "RESET LEADERBOARD", buttonStyle))
                 {
                     leaderboard.Clear();
                     PlayerPrefs.DeleteKey(LeaderboardKey);
