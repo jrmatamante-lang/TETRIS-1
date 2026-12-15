@@ -94,7 +94,6 @@ public class TetrisGame : MonoBehaviour
 
     static readonly string[] DifficultyNames = { "EASY", "MEDIUM", "HARD", "GOD" };
     static readonly float[] DifficultyIntervals = { 0.85f, 0.55f, 0.35f, 0.0055f };
-    static readonly string[] DifficultyNotes = { "slow start", "normal start", "fast start", "x100 speed" };
 
     State state = State.Menu;
     bool multiplayer;
@@ -922,7 +921,7 @@ public class TetrisGame : MonoBehaviour
 
                 for (int i = 0; i < DifficultyNames.Length; i++)
                 {
-                    string text = DifficultyNames[i] + "   (" + DifficultyNotes[i] + ")";
+                    string text = DifficultyNames[i];
                     if (GUI.Button(new Rect(bx, by + i * 74f, bw, 56f), text, buttonStyle))
                     {
                         StartGame(i, multiplayer);
