@@ -107,7 +107,7 @@ public class TetrisGame : MonoBehaviour
         }
 
         LoadLeaderboard();
-        blockSprite = MakeSquareSprite();
+        blockSprite = LoadBlockSprite();
         SetupCamera();
         ClearLeftovers();
         state = State.Menu;
@@ -122,6 +122,19 @@ public class TetrisGame : MonoBehaviour
         }
         players.Clear();
         sparks.Clear();
+    }
+
+    // Uses the block image asset when it exists. Falls back to a plain square.
+    Sprite LoadBlockSprite()
+    {
+        Texture2D tex = Resources.Load<Texture2D>("Textures/BlockTile");
+        if (tex == null)
+        {
+            return MakeSquareSprite();
+        }
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), tex.width);
     }
 
     Sprite MakeSquareSprite()
