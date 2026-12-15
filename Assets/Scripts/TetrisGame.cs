@@ -276,7 +276,8 @@ public class TetrisGame : MonoBehaviour
     {
         Player p = new Player();
         float offsetX = multiplayer ? (index == 0 ? -10.5f : 10.5f) : -1.5f;
-        p.panelX = multiplayer ? (index == 0 ? 6f : -9f) : 6f;
+        // Next-piece preview sits outside the board edge, also for the wide I piece.
+        p.panelX = multiplayer ? (index == 0 ? 7.2f : -7.2f) : 7.2f;
 
         GameObject root = new GameObject("Board_" + index);
         root.transform.SetParent(transform, false);
@@ -885,7 +886,7 @@ public class TetrisGame : MonoBehaviour
                 GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
                 if (glowTex != null) GUI.DrawTexture(new Rect(px + panelW * 0.5f - 150f, py + 8f, 300f, 104f), glowTex);
                 UiLabel(new Rect(px, py + 24, panelW, 70), "TETRIS", bigStyle);
-                UiLabel(new Rect(px, py + 92, panelW, 26), "Creator: GameDev", titleStyle);
+                UiLabel(new Rect(px, py + 92, panelW, 26), "Creator: Tams", titleStyle);
 
                 float bw = panelW - 120f;
                 float bx = px + 60f;
@@ -1059,7 +1060,7 @@ public class TetrisGame : MonoBehaviour
                 "SCORE " + p.score + "   LINES " + p.lines, smallStyle);
 
             Vector2 nextTop = WorldToGui(p.root.position + new Vector3(p.panelX, 8.2f, 0f));
-            UiLabel(new Rect(nextTop.x - 40, nextTop.y - 20, 120, 24), "NEXT", titleStyle);
+            UiLabel(new Rect(nextTop.x - 60, nextTop.y - 20, 120, 24), "NEXT", titleStyle);
         }
     }
 
