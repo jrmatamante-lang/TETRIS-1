@@ -96,6 +96,7 @@ public class TetrisGame : MonoBehaviour
         public float fallTimer;
         public int score;
         public int lines;
+        public int combo;
         public bool dead;
         public float panelX;
     }
@@ -491,7 +492,13 @@ public class TetrisGame : MonoBehaviour
         if (cleared > 0)
         {
             p.lines += cleared;
+            p.combo++;
             p.score += cleared * 100 * cleared;
+            if (p.combo > 1) p.score += (p.combo - 1) * 50 * cleared;
+        }
+        else
+        {
+            p.combo = 0;
         }
     }
 
@@ -1314,8 +1321,9 @@ public class TetrisGame : MonoBehaviour
                 ? "PLAYER " + (i + 1) + (p.dead ? "  (OUT)" : string.Empty)
                 : "SOLO";
             UiLabel(new Rect(topLeft.x, topLeft.y - 62, 320, 26), head, labelStyle);
-            UiLabel(new Rect(topLeft.x, topLeft.y - 36, 420, 26),
-                "SCORE " + p.score + "   LINES " + p.lines, smallStyle);
+            string stats = "SCORE " + p.score + "   LINES " + p.lines;
+            if (p.combo > 1) stats += "   COMBO x" + p.combo;
+            UiLabel(new Rect(topLeft.x, topLeft.y - 36, 520, 26), stats, smallStyle);
 
             Vector2 nextTop = WorldToGui(p.root.position + new Vector3(p.panelX, 8.2f, 0f));
             UiLabel(new Rect(nextTop.x - 60, nextTop.y - 20, 120, 24), "NEXT", titleStyle);
