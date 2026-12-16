@@ -1774,9 +1774,14 @@ public class TetrisGame : MonoBehaviour
                     string hint = multiplayer
                         ? "P1: A/D, W rotate, S drop, Space   P2: Arrows, RightShift   Esc/P pause"
                         : "Arrows/WASD move  |  Up rotate  |  Space drop  |  Esc/P pause";
+                    // Hint bar sits in the free space above the grid, centered at the top.
+                    float ppuHint = cam != null ? Screen.height / (2f * cam.orthographicSize) : 1f;
+                    float topFree = Mathf.Max(0f, Screen.height * 0.5f - 10f * ppuHint);
+                    float hintH = Mathf.Clamp(topFree - 10f, 30f, 40f);
+                    float hintY = Mathf.Max(2f, (topFree - hintH) * 0.5f);
                     float hintW = Mathf.Min(820f, Screen.width - 24f);
-                    GUI.Box(new Rect(cx - hintW * 0.5f, Screen.height - 60f, hintW, 46f), GUIContent.none, panelStyle);
-                    UiLabel(new Rect(cx - hintW * 0.5f + 10f, Screen.height - 56f, hintW - 20f, 38f), hint, hintStyle);
+                    GUI.Box(new Rect(cx - hintW * 0.5f, hintY, hintW, hintH), GUIContent.none, panelStyle);
+                    UiLabel(new Rect(cx - hintW * 0.5f + 10f, hintY + 2f, hintW - 20f, hintH - 4f), hint, hintStyle);
                 }
 
                 if (state == State.Paused)
