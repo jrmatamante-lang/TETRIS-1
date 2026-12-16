@@ -1187,8 +1187,19 @@ public class TetrisGame : MonoBehaviour
         hudValueStyle.fontSize = 36;
         hudValueStyle.normal.textColor = new Color(1f, 0.85f, 0.35f);
 
-        hintStyle = new GUIStyle(smallStyle);
+        hintStyle = new GUIStyle(labelStyle);
+        hintStyle.fontSize = 18;
         hintStyle.alignment = TextAnchor.MiddleCenter;
+        hintStyle.wordWrap = false;
+        hintStyle.clipping = TextClipping.Overflow;
+        hudValueStyle.wordWrap = false;
+        hudValueStyle.clipping = TextClipping.Overflow;
+        labelStyle.wordWrap = false;
+        labelStyle.clipping = TextClipping.Overflow;
+        smallStyle.wordWrap = false;
+        smallStyle.clipping = TextClipping.Overflow;
+        titleStyle.wordWrap = false;
+        titleStyle.clipping = TextClipping.Overflow;
 
         whiteTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
         whiteTex.SetPixel(0, 0, Color.white);
@@ -1467,8 +1478,8 @@ public class TetrisGame : MonoBehaviour
         {
             Player p = players[i];
             bool right = players.Count > 1 && i == 1;
-            float w = Mathf.Clamp(Screen.width * 0.2f, 200f, 264f);
-            const float h = 170f;
+            float w = Mathf.Clamp(Screen.width * 0.22f, 220f, 290f);
+            const float h = 212f;
             float x = right ? Screen.width - w - 18f : 18f;
             float y = 18f;
             Rect r = new Rect(x, y, w, h);
@@ -1485,20 +1496,20 @@ public class TetrisGame : MonoBehaviour
             GUI.DrawTexture(new Rect(x + 14f, y + 16f, 4f, h - 32f), whiteTex);
             Color cc = labelStyle.normal.textColor;
             GUI.color = new Color(cc.r, cc.g, cc.b, 0.25f);
-            GUI.DrawTexture(new Rect(x + 30f, y + 106f, w - 46f, 1f), whiteTex);
+            GUI.DrawTexture(new Rect(x + 30f, y + 134f, w - 46f, 1f), whiteTex);
             GUI.color = Color.white;
 
             string tag = players.Count > 1 ? (i == 0 ? "PLAYER 1" : "PLAYER 2") : "SOLO";
             if (p.dead) tag += "  - OUT";
-            UiLabel(new Rect(x + 30f, y + 10f, w - 44f, 22f), tag, smallStyle);
-            UiLabel(new Rect(x + 30f, y + 36f, w - 44f, 22f), "SCORE", smallStyle);
-            UiLabel(new Rect(x + 30f, y + 56f, w - 44f, 48f), p.score.ToString(), hudValueStyle);
+            UiLabel(new Rect(x + 30f, y + 12f, w - 44f, 26f), tag, smallStyle);
+            UiLabel(new Rect(x + 30f, y + 42f, w - 44f, 26f), "SCORE", smallStyle);
+            UiLabel(new Rect(x + 30f, y + 70f, w - 44f, 54f), p.score.ToString(), hudValueStyle);
 
             float col2 = x + 150f;
-            UiLabel(new Rect(x + 30f, y + 116f, 110f, 20f), "LINES", smallStyle);
-            UiLabel(new Rect(x + 30f, y + 136f, 110f, 28f), p.lines.ToString(), labelStyle);
-            UiLabel(new Rect(col2, y + 116f, 100f, 20f), "COMBO", smallStyle);
-            UiLabel(new Rect(col2, y + 136f, 100f, 28f), "x" + p.combo, labelStyle);
+            UiLabel(new Rect(x + 30f, y + 144f, 110f, 26f), "LINES", smallStyle);
+            UiLabel(new Rect(x + 30f, y + 172f, 110f, 32f), p.lines.ToString(), labelStyle);
+            UiLabel(new Rect(col2, y + 144f, 110f, 26f), "COMBO", smallStyle);
+            UiLabel(new Rect(col2, y + 172f, 110f, 32f), "x" + p.combo, labelStyle);
         }
     }
 
@@ -1741,11 +1752,11 @@ public class TetrisGame : MonoBehaviour
                 if (state == State.Playing)
                 {
                     string hint = multiplayer
-                        ? "P1: A/D move, W rotate, S drop, Space hard drop    P2: Arrows, RightShift hard drop    Esc/P pause"
+                        ? "P1: A/D, W rotate, S drop, Space   P2: Arrows, RightShift   Esc/P pause"
                         : "Arrows/WASD move  |  Up rotate  |  Space drop  |  Esc/P pause";
-                    float hintW = Mathf.Min(720f, Screen.width - 24f);
-                    GUI.Box(new Rect(cx - hintW * 0.5f, Screen.height - 48f, hintW, 36f), GUIContent.none, panelStyle);
-                    UiLabel(new Rect(cx - hintW * 0.5f + 10f, Screen.height - 43f, hintW - 20f, 26f), hint, hintStyle);
+                    float hintW = Mathf.Min(820f, Screen.width - 24f);
+                    GUI.Box(new Rect(cx - hintW * 0.5f, Screen.height - 60f, hintW, 46f), GUIContent.none, panelStyle);
+                    UiLabel(new Rect(cx - hintW * 0.5f + 10f, Screen.height - 56f, hintW - 20f, 38f), hint, hintStyle);
                 }
 
                 if (state == State.Paused)
