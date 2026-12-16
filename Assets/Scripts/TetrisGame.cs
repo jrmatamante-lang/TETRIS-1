@@ -195,6 +195,8 @@ public class TetrisGame : MonoBehaviour
     GUIStyle centerStyle;
     GUIStyle panelStyle;
     GUIStyle blankButtonStyle;
+    GUIStyle hudValueStyle;
+    GUIStyle hintStyle;
     Texture2D whiteTex;
     Texture2D glowTex;
     Texture2D panelBg;
@@ -1178,6 +1180,13 @@ public class TetrisGame : MonoBehaviour
         blankButtonStyle.active.background = null;
         blankButtonStyle.border = new RectOffset();
 
+        hudValueStyle = new GUIStyle(labelStyle);
+        hudValueStyle.fontSize = 36;
+        hudValueStyle.normal.textColor = new Color(1f, 0.85f, 0.35f);
+
+        hintStyle = new GUIStyle(smallStyle);
+        hintStyle.alignment = TextAnchor.MiddleCenter;
+
         whiteTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
         whiteTex.SetPixel(0, 0, Color.white);
         whiteTex.Apply();
@@ -1234,6 +1243,8 @@ public class TetrisGame : MonoBehaviour
         bigStyle.normal.textColor = title;
         if (comboStyle != null) comboStyle.normal.textColor = title;
         centerStyle.normal.textColor = contrast;
+        if (hudValueStyle != null) hudValueStyle.normal.textColor = title;
+        if (hintStyle != null) hintStyle.normal.textColor = smallStyle.normal.textColor;
 
         bool btnLight = Luminance(btn) > 0.55f;
         Color btnText = btnLight ? new Color(0.08f, 0.09f, 0.12f) : Color.white;
@@ -1412,6 +1423,70 @@ public class TetrisGame : MonoBehaviour
         return new Vector2(s.x, Screen.height - s.y);
     }
 
+    // Rounded panel with a soft neon glow behind it.
+    void DrawPanel(Rect r)
+    {
+        if (glowTex != null)
+        {
+            GUI.color = new Color(1f, 1f, 1f, 0.40f);
+            GUI.DrawTexture(new Rect(r.x - 40f, r.y - 40f, r.width + 80f, r.height + 80f), glowTex);
+            GUI.color = Color.white;
+        }
+        GUI.Box(r, GUIContent.none, panelStyle);
+    }
+
+    // Thin title-colored line under a heading.
+    void DrawTitleLine(float centreX, float y, float width)
+    {
+        if (whiteTex == null) return;
+        Color c = titleStyle.normal.textColor;
+        GUI.color = new Color(c.r, c.g, c.b, 0.85f);
+        GUI.DrawTexture(new Rect(centreX - width * 0.5f, y, width, 3f), whiteTex);
+        GUI.color = Color.white;
+    }
+
+    void DrawTitle(float px, float py, float panelW, string text)
+    {
+        UiLabel(new Rect(px, py, panelW, 38f), text, titleStyle);
+        DrawTitleLine(px + panelW * 0.5f, py + 40f, 96f);
+    }
+
+    // Score, lines and combo card for each player, kept inside the screen.
+    void DrawHudCards()
+    {
+        for (int i = 0; i < players.Count; i++)
+        {
+            Player p = players[i];
+            bool right = players.Count > 1 && i == 1;
+            float w = Mathf.Clamp(Screen.width * 0.2f, 200f, 264f);
+            const float h = 148f;
+            float x = right ? Screen.width - w - 18f : 18f;
+            float y = 18f;
+            Rect r = new Rect(x, y, w, h);
+            if (glowTex != null)
+            {
+                GUI.color = new Color(1f, 1f, 1f, 0.45f);
+                GUI.DrawTexture(new Rect(x - 22f, y - 22f, w + 44f, h + 44f), glowTex);
+                GUI.color = Color.white;
+            }
+            GUI.Box(r, GUIContent.none, panelStyle);
+
+            Color tc = titleStyle.normal.textColor;
+            GUI.color = new Color(tc.r, tc.g, tc.b, 0.9f);
+            GUI.DrawTexture(new Rect(x + 14f, y + 16f, 4f, h - 32f), whiteTex);
+            GUI.color = Color.white;
+
+            string tag = players.Count > 1 ? (i == 0 ? "PLAYER 1" : "PLAYER 2") : "SOLO";
+            if (p.dead) tag += "  - OUT";
+            UiLabel(new Rect(x + 30f, y + 10f, w - 44f, 22f), tag, smallStyle);
+            UiLabel(new Rect(x + 30f, y + 34f, w - 44f, 18f), "SCORE", smallStyle);
+            UiLabel(new Rect(x + 30f, y + 50f, w - 44f, 42f), p.score.ToString(), hudValueStyle);
+            string bottom = "LINES " + p.lines;
+            if (p.combo > 1) bottom += "    COMBO x" + p.combo;
+            UiLabel(new Rect(x + 30f, y + 104f, w - 44f, 26f), bottom, labelStyle);
+        }
+    }
+
     void OnGUI()
     {
         EnsureStyles();
@@ -1422,22 +1497,23 @@ public class TetrisGame : MonoBehaviour
             case State.Menu:
             {
                 float panelW = 440f;
-                float panelH = 500f;
+                float panelH = 486f;
                 float px = cx - panelW * 0.5f;
                 float py = Screen.height * 0.5f - panelH * 0.5f;
-                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
-                if (glowTex != null) GUI.DrawTexture(new Rect(px + panelW * 0.5f - 150f, py + 8f, 300f, 104f), glowTex);
-                UiLabel(new Rect(px, py + 24, panelW, 70), "TETRIS", bigStyle);
+                DrawPanel(new Rect(px, py, panelW, panelH));
+                if (glowTex != null) GUI.DrawTexture(new Rect(px + panelW * 0.5f - 150f, py + 4f, 300f, 104f), glowTex);
+                UiLabel(new Rect(px, py + 22, panelW, 70), "TETRIS", bigStyle);
                 UiLabel(new Rect(px, py + 92, panelW, 26), "Creator: Tams", titleStyle);
+                DrawTitleLine(px + panelW * 0.5f, py + 124f, 140f);
 
-                float bw = panelW - 120f;
-                float bx = px + 60f;
-                float by = py + 150f;
+                float bw = panelW - 130f;
+                float bx = px + 65f;
+                float by = py + 156f;
 
-                if (UiButton(new Rect(bx, by, bw, 52), "PLAY", buttonStyle)) state = State.Difficulty;
-                if (UiButton(new Rect(bx, by + 66, bw, 52), "SETTINGS", buttonStyle)) state = State.Settings;
-                if (UiButton(new Rect(bx, by + 132, bw, 52), "LEADERBOARDS", buttonStyle)) state = State.Leaderboard;
-                if (UiButton(new Rect(bx, by + 198, bw, 52), "QUIT", buttonStyle)) QuitGame();
+                if (UiButton(new Rect(bx, by, bw, 54), "PLAY", buttonStyle)) state = State.Difficulty;
+                if (UiButton(new Rect(bx, by + 70, bw, 54), "SETTINGS", buttonStyle)) state = State.Settings;
+                if (UiButton(new Rect(bx, by + 140, bw, 54), "LEADERBOARDS", buttonStyle)) state = State.Leaderboard;
+                if (UiButton(new Rect(bx, by + 210, bw, 54), "QUIT", buttonStyle)) QuitGame();
                 break;
             }
 
@@ -1447,31 +1523,31 @@ public class TetrisGame : MonoBehaviour
                 float panelH = 540f;
                 float px = cx - panelW * 0.5f;
                 float py = Screen.height * 0.5f - panelH * 0.5f;
-                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
-                UiLabel(new Rect(px, py + 16, panelW, 34), "SELECT DIFFICULTY", titleStyle);
+                DrawPanel(new Rect(px, py, panelW, panelH));
+                DrawTitle(px, py + 12f, panelW, "SELECT DIFFICULTY");
 
                 // Mode switch.
                 float mw = (panelW - 120f) * 0.5f;
                 float mx = px + 50f;
                 string soloText = multiplayer ? "SOLO" : "[ SOLO ]";
                 string duoText = multiplayer ? "[ 2 PLAYERS ]" : "2 PLAYERS";
-                if (UiButton(new Rect(mx, py + 58, mw, 44), soloText, buttonStyle)) multiplayer = false;
-                if (UiButton(new Rect(mx + mw + 20, py + 58, mw, 44), duoText, buttonStyle)) multiplayer = true;
+                if (UiButton(new Rect(mx, py + 68, mw, 44), soloText, buttonStyle)) multiplayer = false;
+                if (UiButton(new Rect(mx + mw + 20, py + 68, mw, 44), duoText, buttonStyle)) multiplayer = true;
 
                 float bw = panelW - 100f;
                 float bx = px + 50f;
-                float by = py + 118f;
+                float by = py + 124f;
 
                 for (int i = 0; i < DifficultyNames.Length; i++)
                 {
                     string text = DifficultyNames[i];
-                    if (UiButton(new Rect(bx, by + i * 74f, bw, 56f), text, buttonStyle))
+                    if (UiButton(new Rect(bx, by + i * 68f, bw, 56f), text, buttonStyle))
                     {
                         StartGame(i, multiplayer);
                     }
                 }
 
-                if (UiButton(new Rect(bx, py + panelH - 64f, bw, 44f), "BACK", buttonStyle)) state = State.Menu;
+                if (UiButton(new Rect(bx, py + panelH - 62f, bw, 44f), "BACK", buttonStyle)) state = State.Menu;
                 break;
             }
 
@@ -1481,8 +1557,8 @@ public class TetrisGame : MonoBehaviour
                 float panelH = 520f;
                 float px = cx - panelW * 0.5f;
                 float py = Screen.height * 0.5f - panelH * 0.5f;
-                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
-                UiLabel(new Rect(px, py + 18, panelW, 34), "SETTINGS", titleStyle);
+                DrawPanel(new Rect(px, py, panelW, panelH));
+                DrawTitle(px, py + 12f, panelW, "SETTINGS");
 
                 float bw = panelW - 100f;
                 float bx = px + 50f;
@@ -1535,8 +1611,8 @@ public class TetrisGame : MonoBehaviour
                 float panelH = 500f;
                 float px = cx - panelW * 0.5f;
                 float py = Screen.height * 0.5f - panelH * 0.5f;
-                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
-                UiLabel(new Rect(px, py + 18, panelW, 34), "CUSTOMIZE COLORS", titleStyle);
+                DrawPanel(new Rect(px, py, panelW, panelH));
+                DrawTitle(px, py + 12f, panelW, "CUSTOMIZE COLORS");
 
                 float bw = panelW - 100f;
                 float bx = px + 50f;
@@ -1560,14 +1636,14 @@ public class TetrisGame : MonoBehaviour
                 float panelH = 480f;
                 float px = cx - panelW * 0.5f;
                 float py = Screen.height * 0.5f - panelH * 0.5f;
-                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
-                UiLabel(new Rect(px, py + 16, panelW, 34), ColorNames[pickerIndex], titleStyle);
+                DrawPanel(new Rect(px, py, panelW, panelH));
+                DrawTitle(px, py + 12f, panelW, ColorNames[pickerIndex]);
 
                 Color c = customColors[pickerIndex];
 
                 // Preview swatch.
                 GUI.color = c;
-                GUI.DrawTexture(new Rect(px + 60, py + 58, panelW - 120, 66), whiteTex);
+                GUI.DrawTexture(new Rect(px + 60, py + 66, panelW - 120, 64), whiteTex);
                 GUI.color = Color.white;
 
                 // Red, green and blue sliders.
@@ -1621,8 +1697,8 @@ public class TetrisGame : MonoBehaviour
                 float panelH = 460f;
                 float px = cx - panelW * 0.5f;
                 float py = Screen.height * 0.5f - panelH * 0.5f;
-                GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
-                UiLabel(new Rect(px, py + 22, panelW, 40), "BEST SCORES", titleStyle);
+                DrawPanel(new Rect(px, py, panelW, panelH));
+                DrawTitle(px, py + 14f, panelW, "BEST SCORES");
 
                 if (leaderboard.Count == 0)
                 {
@@ -1643,6 +1719,7 @@ public class TetrisGame : MonoBehaviour
             case State.Paused:
             case State.GameOver:
             {
+                DrawHudCards();
                 DrawPlayerLabels();
                 DrawComboPopups();
 
@@ -1651,7 +1728,9 @@ public class TetrisGame : MonoBehaviour
                     string hint = multiplayer
                         ? "P1: A/D move, W rotate, S drop, Space hard drop    P2: Arrows, RightShift hard drop    Esc/P pause"
                         : "Arrows/WASD move  |  Up rotate  |  Space drop  |  Esc/P pause";
-                    UiLabel(new Rect(0, Screen.height - 34, Screen.width, 26), hint, centerStyle);
+                    float hintW = Mathf.Min(720f, Screen.width - 24f);
+                    GUI.Box(new Rect(cx - hintW * 0.5f, Screen.height - 48f, hintW, 36f), GUIContent.none, panelStyle);
+                    UiLabel(new Rect(cx - hintW * 0.5f + 10f, Screen.height - 43f, hintW - 20f, 26f), hint, hintStyle);
                 }
 
                 if (state == State.Paused)
@@ -1660,8 +1739,15 @@ public class TetrisGame : MonoBehaviour
                     float panelH = 300f;
                     float px = cx - panelW * 0.5f;
                     float py = Screen.height * 0.5f - panelH * 0.5f;
-                    GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
+                    DrawPanel(new Rect(px, py, panelW, panelH));
+                    if (glowTex != null)
+                    {
+                        GUI.color = new Color(1f, 1f, 1f, 0.7f);
+                        GUI.DrawTexture(new Rect(px + panelW * 0.5f - 130f, py + 10f, 260f, 76f), glowTex);
+                        GUI.color = Color.white;
+                    }
                     UiLabel(new Rect(px, py + 20, panelW, 50), "PAUSED", bigStyle);
+                    DrawTitleLine(px + panelW * 0.5f, py + 76f, 120f);
 
                     float bw = panelW - 120f;
                     float bx = px + 60f;
@@ -1675,8 +1761,15 @@ public class TetrisGame : MonoBehaviour
                     float panelH = 440f;
                     float px = cx - panelW * 0.5f;
                     float py = Screen.height * 0.5f - panelH * 0.5f;
-                    GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
+                    DrawPanel(new Rect(px, py, panelW, panelH));
+                    if (glowTex != null)
+                    {
+                        GUI.color = new Color(1f, 1f, 1f, 0.7f);
+                        GUI.DrawTexture(new Rect(px + panelW * 0.5f - 140f, py + 6f, 280f, 84f), glowTex);
+                        GUI.color = Color.white;
+                    }
                     UiLabel(new Rect(px, py + 18, panelW, 56), resultText, bigStyle);
+                    DrawTitleLine(px + panelW * 0.5f, py + 78f, 130f);
 
                     string scoreLine = string.Empty;
                     if (multiplayer && players.Count > 1)
@@ -1687,7 +1780,7 @@ public class TetrisGame : MonoBehaviour
                     {
                         scoreLine = "SCORE: " + players[0].score;
                     }
-                    UiLabel(new Rect(px, py + 80, panelW, 30), scoreLine, titleStyle);
+                    UiLabel(new Rect(px, py + 90, panelW, 30), scoreLine, titleStyle);
 
                     float bw = panelW - 120f;
                     float bx = px + 60f;
@@ -1725,22 +1818,26 @@ public class TetrisGame : MonoBehaviour
         }
     }
 
+    // Rounded card behind the next piece preview with a NEXT label.
     void DrawPlayerLabels()
     {
+        if (cam == null) return;
+        float ppu = Screen.height / (2f * cam.orthographicSize);
         for (int i = 0; i < players.Count; i++)
         {
             Player p = players[i];
-            Vector2 topLeft = WorldToGui(p.root.position + new Vector3(-5f, 10f, 0f));
-            string head = players.Count > 1
-                ? "PLAYER " + (i + 1) + (p.dead ? "  (OUT)" : string.Empty)
-                : "SOLO";
-            UiLabel(new Rect(topLeft.x, topLeft.y - 62, 320, 26), head, labelStyle);
-            string stats = "SCORE " + p.score + "   LINES " + p.lines;
-            if (p.combo > 1) stats += "   COMBO x" + p.combo;
-            UiLabel(new Rect(topLeft.x, topLeft.y - 36, 520, 26), stats, smallStyle);
-
-            Vector2 nextTop = WorldToGui(p.root.position + new Vector3(p.panelX, 8.2f, 0f));
-            UiLabel(new Rect(nextTop.x - 60, nextTop.y - 20, 120, 24), "NEXT", titleStyle);
+            Vector2 centre = WorldToGui(p.root.position + new Vector3(p.panelX, 5f, 0f));
+            float hw = 2.2f * ppu;
+            float hh = 2.4f * ppu;
+            Rect r = new Rect(centre.x - hw, centre.y - hh, hw * 2f, hh * 2f);
+            if (glowTex != null)
+            {
+                GUI.color = new Color(1f, 1f, 1f, 0.35f);
+                GUI.DrawTexture(new Rect(r.x - 20f, r.y - 20f, r.width + 40f, r.height + 40f), glowTex);
+                GUI.color = Color.white;
+            }
+            GUI.Box(r, GUIContent.none, panelStyle);
+            UiLabel(new Rect(r.x, r.y + 6f, r.width, 24f), "NEXT", titleStyle);
         }
     }
 
