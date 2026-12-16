@@ -550,7 +550,22 @@ public class TetrisGame : MonoBehaviour
             rotated[i, 0] = p.shape[i, 1];
             rotated[i, 1] = p.shapeSize - 1 - p.shape[i, 0];
         }
-        if (Fits(p, p.pos.x, p.pos.y, rotated)) p.shape = rotated;
+        // Wall kick: if the rotation does not fit, slide the piece sideways or up first.
+        int[] kicks = { 0, -1, 1, -2, 2 };
+        for (int k = 0; k < kicks.Length; k++)
+        {
+            if (Fits(p, p.pos.x + kicks[k], p.pos.y, rotated))
+            {
+                p.pos.x += kicks[k];
+                p.shape = rotated;
+                return;
+            }
+        }
+        if (Fits(p, p.pos.x, p.pos.y + 1, rotated))
+        {
+            p.pos.y += 1;
+            p.shape = rotated;
+        }
     }
 
     void MovePiece(Player p, int dx, int dy)
