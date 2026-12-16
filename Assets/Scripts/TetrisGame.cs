@@ -1474,14 +1474,33 @@ public class TetrisGame : MonoBehaviour
     // Score, lines and combo card for each player, kept inside the screen.
     void DrawHudCards()
     {
+        if (cam == null) return;
+        float ppu = Screen.height / (2f * cam.orthographicSize);
         for (int i = 0; i < players.Count; i++)
         {
             Player p = players[i];
-            bool right = players.Count > 1 && i == 1;
-            float w = Mathf.Clamp(Screen.width * 0.22f, 220f, 290f);
-            const float h = 212f;
-            float x = right ? Screen.width - w - 18f : 18f;
+            float w;
+            float x;
             float y = 18f;
+            if (players.Count > 1)
+            {
+                // Two cards side by side in the free space between the boards, near the bottom.
+                // This keeps them off both grids at every window size.
+                float maxW = (11f * ppu - 30f) * 0.5f;
+                w = Mathf.Clamp(Mathf.Min(264f, maxW), 150f, 290f);
+                float gap = 16f;
+                float totalW = w * 2f + gap;
+                x = Screen.width * 0.5f - totalW * 0.5f + i * (w + gap);
+                y = Screen.height - 60f - 14f - 212f;
+            }
+            else
+            {
+                // Solo: keep the card in the free space to the left of the board.
+                float boardLeft = Screen.width * 0.5f - 5f * ppu;
+                w = Mathf.Clamp(Mathf.Min(264f, boardLeft - 40f), 190f, 290f);
+                x = 18f;
+            }
+            const float h = 212f;
             Rect r = new Rect(x, y, w, h);
             if (glowTex != null)
             {
@@ -1505,11 +1524,12 @@ public class TetrisGame : MonoBehaviour
             UiLabel(new Rect(x + 30f, y + 42f, w - 44f, 26f), "SCORE", smallStyle);
             UiLabel(new Rect(x + 30f, y + 70f, w - 44f, 54f), p.score.ToString(), hudValueStyle);
 
-            float col2 = x + 150f;
-            UiLabel(new Rect(x + 30f, y + 144f, 110f, 26f), "LINES", smallStyle);
-            UiLabel(new Rect(x + 30f, y + 172f, 110f, 32f), p.lines.ToString(), labelStyle);
-            UiLabel(new Rect(col2, y + 144f, 110f, 26f), "COMBO", smallStyle);
-            UiLabel(new Rect(col2, y + 172f, 110f, 32f), "x" + p.combo, labelStyle);
+            float col2 = x + w * 0.55f;
+            float colW = w * 0.45f;
+            UiLabel(new Rect(x + 30f, y + 144f, col2 - x - 34f, 26f), "LINES", smallStyle);
+            UiLabel(new Rect(x + 30f, y + 172f, col2 - x - 34f, 32f), p.lines.ToString(), labelStyle);
+            UiLabel(new Rect(col2, y + 144f, colW, 26f), "COMBO", smallStyle);
+            UiLabel(new Rect(col2, y + 172f, colW, 32f), "x" + p.combo, labelStyle);
         }
     }
 
