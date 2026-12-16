@@ -35,6 +35,16 @@ public class TetrisGame : MonoBehaviour
         public float life;
     }
 
+    // Floating text that pops up when a combo grows.
+    class ComboPopup
+    {
+        public string text;
+        public Vector3 world;
+        public float age;
+        public float life;
+        public int combo;
+    }
+
     // A key that fires on the first press, then fires again while it is held.
     class HoldKey
     {
@@ -139,6 +149,7 @@ public class TetrisGame : MonoBehaviour
 
     readonly List<Player> players = new List<Player>();
     readonly List<Spark> sparks = new List<Spark>();
+    readonly List<ComboPopup> comboPopups = new List<ComboPopup>();
     readonly List<int> leaderboard = new List<int>();
 
     bool particlesEnabled = true;
@@ -149,6 +160,7 @@ public class TetrisGame : MonoBehaviour
     GUIStyle labelStyle;
     GUIStyle titleStyle;
     GUIStyle bigStyle;
+    GUIStyle comboStyle;
     GUIStyle buttonStyle;
     GUIStyle smallStyle;
     GUIStyle centerStyle;
@@ -291,6 +303,7 @@ public class TetrisGame : MonoBehaviour
         baseFallInterval = DifficultyIntervals[difficultyIndex];
         resultText = string.Empty;
         scoreSaved = false;
+        comboPopups.Clear();
         ResetRepeats();
 
         foreach (Player old in players)
@@ -383,6 +396,7 @@ public class TetrisGame : MonoBehaviour
             if (p.root != null) Destroy(p.root.gameObject);
         }
         players.Clear();
+        comboPopups.Clear();
         state = State.Menu;
     }
 
@@ -494,11 +508,34 @@ public class TetrisGame : MonoBehaviour
             p.lines += cleared;
             p.combo++;
             p.score += cleared * 100 * cleared;
-            if (p.combo > 1) p.score += (p.combo - 1) * 50 * cleared;
+            if (p.combo > 1)
+            {
+                p.score += (p.combo - 1) * 50 * cleared;
+                SpawnComboPopup(p);
+            }
         }
         else
         {
             p.combo = 0;
+        }
+    }
+
+    void SpawnComboPopup(Player p)
+    {
+        ComboPopup popup = new ComboPopup();
+        popup.text = "COMBO x" + p.combo;
+        popup.world = p.root.position + new Vector3(0f, 7f, 0f);
+        popup.life = 0.9f;
+        popup.combo = p.combo;
+        comboPopups.Add(popup);
+    }
+
+    void UpdateComboPopups()
+    {
+        for (int i = comboPopups.Count - 1; i >= 0; i--)
+        {
+            comboPopups[i].age += Time.deltaTime;
+            if (comboPopups[i].age >= comboPopups[i].life) comboPopups.RemoveAt(i);
         }
     }
 
@@ -635,6 +672,7 @@ public class TetrisGame : MonoBehaviour
     void Update()
     {
         UpdateSparks();
+        if (state == State.Playing) UpdateComboPopups();
         UpdateCameraView();
 
         if (state == State.Playing)
@@ -727,6 +765,7 @@ public class TetrisGame : MonoBehaviour
     {
         if (state == State.GameOver) return;
         state = State.GameOver;
+        comboPopups.Clear();
 
         if (multiplayer && players.Count > 1)
         {
@@ -823,6 +862,9 @@ public class TetrisGame : MonoBehaviour
         bigStyle.alignment = TextAnchor.MiddleCenter;
         bigStyle.normal.textColor = new Color(1f, 0.85f, 0.35f);
 
+        comboStyle = new GUIStyle(bigStyle);
+        comboStyle.fontSize = 48;
+
         centerStyle = new GUIStyle(labelStyle);
         centerStyle.alignment = TextAnchor.MiddleCenter;
 
@@ -899,6 +941,7 @@ public class TetrisGame : MonoBehaviour
         smallStyle.normal.textColor = Color.Lerp(contrast, bg, 0.30f);
         titleStyle.normal.textColor = Color.Lerp(title, contrast, 0.30f);
         bigStyle.normal.textColor = title;
+        if (comboStyle != null) comboStyle.normal.textColor = title;
         centerStyle.normal.textColor = contrast;
 
         bool btnLight = Luminance(btn) > 0.55f;
@@ -1256,6 +1299,7 @@ public class TetrisGame : MonoBehaviour
             case State.GameOver:
             {
                 DrawPlayerLabels();
+                DrawComboPopups();
 
                 if (state == State.Playing)
                 {
@@ -1308,6 +1352,31 @@ public class TetrisGame : MonoBehaviour
                 }
                 break;
             }
+        }
+    }
+
+    // Combo text pops in, floats up and fades out.
+    void DrawComboPopups()
+    {
+        if (comboStyle == null) return;
+        for (int i = 0; i < comboPopups.Count; i++)
+        {
+            ComboPopup popup = comboPopups[i];
+            float t = Mathf.Clamp01(popup.age / popup.life);
+            Vector2 screen = WorldToGui(popup.world);
+
+            float grow = Mathf.Clamp01(t / 0.18f);
+            float overshoot = 1f + 0.35f * Mathf.Sin(grow * Mathf.PI);
+            comboStyle.fontSize = Mathf.RoundToInt(Mathf.Lerp(24f, 50f, grow) * overshoot);
+            float alpha = t < 0.65f ? 1f : Mathf.Clamp01(1f - (t - 0.65f) / 0.35f);
+            float y = screen.y - 30f - t * 52f;
+            Rect r = new Rect(screen.x - 220f, y, 440f, 74f);
+
+            Color col = Color.Lerp(customColors[ColTitle], customColors[ColBlocks], 0.5f + 0.5f * Mathf.Sin(t * Mathf.PI * 2f));
+            comboStyle.normal.textColor = new Color(0.05f, 0.05f, 0.08f, alpha);
+            GUI.Label(new Rect(r.x + 3f, r.y + 3f, r.width, r.height), popup.text, comboStyle);
+            comboStyle.normal.textColor = new Color(col.r, col.g, col.b, alpha);
+            GUI.Label(r, popup.text, comboStyle);
         }
     }
 
