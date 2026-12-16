@@ -147,7 +147,7 @@ public class TetrisGame : MonoBehaviour
     static readonly float[] BlockShades = { 1.0f, 0.80f, 0.90f, 1.12f, 0.72f, 0.86f, 0.98f };
 
     static readonly string[] DifficultyNames = { "EASY", "MEDIUM", "HARD", "INSANE" };
-    static readonly float[] DifficultyIntervals = { 0.85f, 0.55f, 0.35f, 0.01f };
+    static readonly float[] DifficultyIntervals = { 0.85f, 0.55f, 0.35f, 0.1f };
     // Picture names match the Shapes order: I, O, T, S, Z, J, L.
     static readonly string[] PieceNames = { "I", "O", "T", "S", "Z", "J", "L" };
 
