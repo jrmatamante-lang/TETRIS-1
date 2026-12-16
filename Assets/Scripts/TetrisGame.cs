@@ -463,7 +463,7 @@ public class TetrisGame : MonoBehaviour
 
         p.ghostBlocks = MakeBlocks(p.root, "Ghost", 4, 0.9f, 1);
         p.pieceBlocks = MakeBlocks(p.root, "Piece", 4, 0.98f, 3);
-        p.nextBlocks = MakeBlocks(p.root, "Next", 4, 0.62f, 2);
+        p.nextBlocks = MakeBlocks(p.root, "Next", 4, 0.8f, 2);
         return p;
     }
 
@@ -765,10 +765,20 @@ public class TetrisGame : MonoBehaviour
             }
         }
 
-        // Next piece preview.
+        // Next piece preview. Tiles sit close together and center on the shape center.
         int[,] nextShape = Shapes[Mathf.Clamp(p.nextIndex, 0, Shapes.Length - 1)];
-        int nextSize = ShapeSizes[Mathf.Clamp(p.nextIndex, 0, Shapes.Length - 1)];
         int nextColour = Mathf.Clamp(p.nextIndex, 0, Shapes.Length - 1) + 1;
+        const float spacing = 0.8f;
+        int minX = 99, maxX = -99, minY = 99, maxY = -99;
+        for (int i = 0; i < nextShape.GetLength(0); i++)
+        {
+            minX = Mathf.Min(minX, nextShape[i, 0]);
+            maxX = Mathf.Max(maxX, nextShape[i, 0]);
+            minY = Mathf.Min(minY, nextShape[i, 1]);
+            maxY = Mathf.Max(maxY, nextShape[i, 1]);
+        }
+        float offX = (minX + maxX) * 0.5f;
+        float offY = (minY + maxY) * 0.5f;
         for (int i = 0; i < 4; i++)
         {
             SpriteRenderer nb = p.nextBlocks[i];
@@ -780,8 +790,8 @@ public class TetrisGame : MonoBehaviour
             nb.enabled = true;
             nb.sprite = CellSprite(nextColour);
             nb.color = CellColor(nextColour);
-            float cx = p.panelX + nextShape[i, 0] - (nextSize - 1) * 0.5f;
-            float cy = 5f + nextShape[i, 1];
+            float cx = p.panelX + (nextShape[i, 0] - offX) * spacing;
+            float cy = 5f + (nextShape[i, 1] - offY) * spacing;
             nb.transform.localPosition = new Vector3(cx, cy, 0f);
         }
     }
