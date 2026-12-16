@@ -35,6 +35,7 @@ public class TetrisGame : MonoBehaviour
         public SpriteRenderer sr;
         public Vector3 velocity;
         public float life;
+        public float spin;
     }
 
     // Floating text that pops up when a combo grows.
@@ -160,6 +161,9 @@ public class TetrisGame : MonoBehaviour
     bool particlesEnabled = true;
     float musicVolume = 0.5f;
     float sfxVolume = 0.7f;
+    float shakeTime;
+    float shakeDuration;
+    float shakeStrength;
     string resultText = string.Empty;
     bool scoreSaved;
 
@@ -372,7 +376,23 @@ public class TetrisGame : MonoBehaviour
         if (cam == null) return;
         float needHalf = multiplayer ? 17.5f : 8.5f;
         cam.orthographicSize = Mathf.Max(11f, needHalf / Mathf.Max(0.2f, cam.aspect));
-        cam.transform.position = new Vector3(multiplayer ? 0f : -1.5f, 0f, -10f);
+
+        // Screen shake after a line clear. It gets weaker as time passes.
+        Vector3 pos = new Vector3(multiplayer ? 0f : -1.5f, 0f, -10f);
+        if (shakeTime > 0f && shakeDuration > 0.0001f)
+        {
+            float amp = shakeStrength * (shakeTime / shakeDuration);
+            pos.x += Random.Range(-amp, amp);
+            pos.y += Random.Range(-amp, amp);
+        }
+        cam.transform.position = pos;
+    }
+
+    void StartShake(float strength, float duration)
+    {
+        shakeStrength = strength;
+        shakeDuration = duration;
+        shakeTime = duration;
     }
 
     Vector3 CellLocal(int x, int y)
@@ -592,6 +612,8 @@ public class TetrisGame : MonoBehaviour
         if (cleared > 0)
         {
             PlaySfx(destroyClip, 0.8f);
+            // More lines cleared gives a bigger and longer shake.
+            StartShake(0.45f + 0.25f * (cleared - 1), 0.34f + 0.07f * (cleared - 1));
             p.lines += cleared;
             p.combo++;
             p.score += cleared * 100 * cleared;
@@ -626,19 +648,22 @@ public class TetrisGame : MonoBehaviour
         }
     }
 
-    // Particle burst across the cleared row.
+    // Big particle burst across the cleared row.
     void SpawnLineSparks(Player p, int rowY)
     {
         for (int x = 0; x < Width; x++)
         {
             int cellValue = p.board[x, rowY];
             Color cellColour = palette[cellValue == 0 ? 1 : cellValue];
-            for (int n = 0; n < 3; n++)
+            Vector3 centre = p.root.TransformPoint(CellLocal(x, rowY));
+            for (int n = 0; n < 8; n++)
             {
                 GameObject go = new GameObject("Spark");
                 go.transform.SetParent(transform, false);
-                go.transform.position = p.root.TransformPoint(CellLocal(x, rowY));
-                go.transform.localScale = new Vector3(0.22f, 0.22f, 1f);
+                go.transform.position = centre + new Vector3(Random.Range(-0.35f, 0.35f), Random.Range(-0.35f, 0.35f), 0f);
+                float size = Random.Range(0.26f, 0.52f);
+                go.transform.localScale = new Vector3(size, size, 1f);
+                go.transform.rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
                 SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
                 sr.sprite = blockSprite;
                 sr.color = cellColour;
@@ -646,8 +671,9 @@ public class TetrisGame : MonoBehaviour
 
                 Spark spark = new Spark();
                 spark.sr = sr;
-                spark.velocity = new Vector3(Random.Range(-3.5f, 3.5f), Random.Range(1.5f, 6f), 0f);
-                spark.life = Random.Range(0.35f, 0.7f);
+                spark.velocity = new Vector3(Random.Range(-7f, 7f), Random.Range(2.5f, 11f), 0f);
+                spark.life = Random.Range(0.55f, 1.05f);
+                spark.spin = Random.Range(-360f, 360f);
                 sparks.Add(spark);
             }
         }
@@ -670,11 +696,12 @@ public class TetrisGame : MonoBehaviour
                 sparks.RemoveAt(i);
                 continue;
             }
-            s.velocity.y -= 14f * Time.deltaTime;
+            s.velocity.y -= 18f * Time.deltaTime;
             s.sr.transform.position += s.velocity * Time.deltaTime;
-            s.sr.transform.localScale *= 1f - 1.6f * Time.deltaTime;
+            s.sr.transform.Rotate(0f, 0f, s.spin * Time.deltaTime);
+            s.sr.transform.localScale *= 1f - 0.85f * Time.deltaTime;
             Color c = s.sr.color;
-            c.a = Mathf.Clamp01(s.life * 2f);
+            c.a = Mathf.Clamp01(s.life * 1.6f);
             s.sr.color = c;
         }
     }
@@ -765,6 +792,7 @@ public class TetrisGame : MonoBehaviour
     {
         UpdateSparks();
         if (state == State.Playing) UpdateComboPopups();
+        if (shakeTime > 0f) shakeTime = Mathf.Max(0f, shakeTime - Time.deltaTime);
         UpdateCameraView();
 
         if (state == State.Playing)
