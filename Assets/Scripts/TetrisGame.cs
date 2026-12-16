@@ -146,8 +146,8 @@ public class TetrisGame : MonoBehaviour
     // Brightness steps that keep the 7 pieces different when one block color is used.
     static readonly float[] BlockShades = { 1.0f, 0.80f, 0.90f, 1.12f, 0.72f, 0.86f, 0.98f };
 
-    static readonly string[] DifficultyNames = { "EASY", "MEDIUM", "HARD", "INSANE" };
-    static readonly float[] DifficultyIntervals = { 0.85f, 0.55f, 0.35f, 0.1f };
+    static readonly string[] DifficultyNames = { "EASY", "MEDIUM", "HARD", "GOD" };
+    static readonly float[] DifficultyIntervals = { 0.85f, 0.55f, 0.35f, 0.0055f };
     // Picture names match the Shapes order: I, O, T, S, Z, J, L.
     static readonly string[] PieceNames = { "I", "O", "T", "S", "Z", "J", "L" };
 
@@ -672,20 +672,29 @@ public class TetrisGame : MonoBehaviour
             rotated[i, 0] = p.shape[i, 1];
             rotated[i, 1] = p.shapeSize - 1 - p.shape[i, 0];
         }
-        // Wall kick: if the rotation does not fit, slide the piece sideways or up first.
-        int[] kicks = { 0, -1, 1, -2, 2 };
-        for (int k = 0; k < kicks.Length; k++)
+        // Fit rotation: if the rotated piece does not fit here, try moving it
+        // a little sideways, up or down until it fits in the gap.
+        Vector2Int bestOffset = Vector2Int.zero;
+        bool found = false;
+        int bestCost = int.MaxValue;
+        for (int dy = -2; dy <= 3; dy++)
         {
-            if (Fits(p, p.pos.x + kicks[k], p.pos.y, rotated))
+            for (int dx = -3; dx <= 3; dx++)
             {
-                p.pos.x += kicks[k];
-                p.shape = rotated;
-                return;
+                if (!Fits(p, p.pos.x + dx, p.pos.y + dy, rotated)) continue;
+                // Prefer small moves. Prefer not moving down into the stack.
+                int cost = Mathf.Abs(dx) * 2 + Mathf.Abs(dy) * 3 + (dy < 0 ? 2 : 0) + (dy > 0 ? 1 : 0);
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    bestOffset = new Vector2Int(dx, dy);
+                    found = true;
+                }
             }
         }
-        if (Fits(p, p.pos.x, p.pos.y + 1, rotated))
+        if (found)
         {
-            p.pos.y += 1;
+            p.pos += bestOffset;
             p.shape = rotated;
         }
     }
