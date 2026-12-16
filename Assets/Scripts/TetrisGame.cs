@@ -160,6 +160,9 @@ public class TetrisGame : MonoBehaviour
     bool scoreSaved;
 
     AudioSource musicSource;
+    AudioSource sfxSource;
+    AudioClip clickClip;
+    AudioClip destroyClip;
 
     Font gameFont;
     GUIStyle labelStyle;
@@ -286,6 +289,27 @@ public class TetrisGame : MonoBehaviour
         musicSource.volume = 0.5f;
         musicSource.spatialBlend = 0f;
         musicSource.Play();
+
+        // One extra source plays the short sound effects.
+        sfxSource = gameObject.AddComponent<AudioSource>();
+        sfxSource.playOnAwake = false;
+        sfxSource.spatialBlend = 0f;
+        clickClip = Resources.Load<AudioClip>("Music/Button click");
+        destroyClip = Resources.Load<AudioClip>("Music/Destroy sfx");
+    }
+
+    void PlaySfx(AudioClip clip, float volume)
+    {
+        if (sfxSource == null || clip == null) return;
+        sfxSource.PlayOneShot(clip, volume);
+    }
+
+    // Button that also plays the click sound when pressed.
+    bool UiButton(Rect r, string text, GUIStyle style)
+    {
+        if (!GUI.Button(r, text, style)) return false;
+        PlaySfx(clickClip, 0.7f);
+        return true;
     }
 
     // Uses the piece picture unless the player picked a custom block color.
@@ -561,6 +585,7 @@ public class TetrisGame : MonoBehaviour
 
         if (cleared > 0)
         {
+            PlaySfx(destroyClip, 0.8f);
             p.lines += cleared;
             p.combo++;
             p.score += cleared * 100 * cleared;
@@ -1204,10 +1229,10 @@ public class TetrisGame : MonoBehaviour
                 float bx = px + 60f;
                 float by = py + 150f;
 
-                if (GUI.Button(new Rect(bx, by, bw, 52), "PLAY", buttonStyle)) state = State.Difficulty;
-                if (GUI.Button(new Rect(bx, by + 66, bw, 52), "SETTINGS", buttonStyle)) state = State.Settings;
-                if (GUI.Button(new Rect(bx, by + 132, bw, 52), "LEADERBOARDS", buttonStyle)) state = State.Leaderboard;
-                if (GUI.Button(new Rect(bx, by + 198, bw, 52), "QUIT", buttonStyle)) QuitGame();
+                if (UiButton(new Rect(bx, by, bw, 52), "PLAY", buttonStyle)) state = State.Difficulty;
+                if (UiButton(new Rect(bx, by + 66, bw, 52), "SETTINGS", buttonStyle)) state = State.Settings;
+                if (UiButton(new Rect(bx, by + 132, bw, 52), "LEADERBOARDS", buttonStyle)) state = State.Leaderboard;
+                if (UiButton(new Rect(bx, by + 198, bw, 52), "QUIT", buttonStyle)) QuitGame();
                 break;
             }
 
@@ -1225,8 +1250,8 @@ public class TetrisGame : MonoBehaviour
                 float mx = px + 50f;
                 string soloText = multiplayer ? "SOLO" : "[ SOLO ]";
                 string duoText = multiplayer ? "[ 2 PLAYERS ]" : "2 PLAYERS";
-                if (GUI.Button(new Rect(mx, py + 58, mw, 44), soloText, buttonStyle)) multiplayer = false;
-                if (GUI.Button(new Rect(mx + mw + 20, py + 58, mw, 44), duoText, buttonStyle)) multiplayer = true;
+                if (UiButton(new Rect(mx, py + 58, mw, 44), soloText, buttonStyle)) multiplayer = false;
+                if (UiButton(new Rect(mx + mw + 20, py + 58, mw, 44), duoText, buttonStyle)) multiplayer = true;
 
                 float bw = panelW - 100f;
                 float bx = px + 50f;
@@ -1235,13 +1260,13 @@ public class TetrisGame : MonoBehaviour
                 for (int i = 0; i < DifficultyNames.Length; i++)
                 {
                     string text = DifficultyNames[i];
-                    if (GUI.Button(new Rect(bx, by + i * 74f, bw, 56f), text, buttonStyle))
+                    if (UiButton(new Rect(bx, by + i * 74f, bw, 56f), text, buttonStyle))
                     {
                         StartGame(i, multiplayer);
                     }
                 }
 
-                if (GUI.Button(new Rect(bx, py + panelH - 64f, bw, 44f), "BACK", buttonStyle)) state = State.Menu;
+                if (UiButton(new Rect(bx, py + panelH - 64f, bw, 44f), "BACK", buttonStyle)) state = State.Menu;
                 break;
             }
 
@@ -1258,24 +1283,24 @@ public class TetrisGame : MonoBehaviour
                 float bx = px + 50f;
 
                 string particlesText = "LINE PARTICLES: " + (particlesEnabled ? "ON" : "OFF");
-                if (GUI.Button(new Rect(bx, py + 80f, bw, 52f), particlesText, buttonStyle))
+                if (UiButton(new Rect(bx, py + 80f, bw, 52f), particlesText, buttonStyle))
                 {
                     particlesEnabled = !particlesEnabled;
                 }
 
-                if (GUI.Button(new Rect(bx, py + 146f, bw, 52f), "CUSTOMIZE COLORS", buttonStyle))
+                if (UiButton(new Rect(bx, py + 146f, bw, 52f), "CUSTOMIZE COLORS", buttonStyle))
                 {
                     state = State.Colors;
                 }
 
-                if (GUI.Button(new Rect(bx, py + 212f, bw, 52f), "RESET LEADERBOARD", buttonStyle))
+                if (UiButton(new Rect(bx, py + 212f, bw, 52f), "RESET LEADERBOARD", buttonStyle))
                 {
                     leaderboard.Clear();
                     PlayerPrefs.DeleteKey(LeaderboardKey);
                     PlayerPrefs.Save();
                 }
 
-                if (GUI.Button(new Rect(bx, py + panelH - 74f, bw, 46f), "BACK", buttonStyle)) state = State.Menu;
+                if (UiButton(new Rect(bx, py + panelH - 74f, bw, 46f), "BACK", buttonStyle)) state = State.Menu;
                 break;
             }
 
@@ -1292,15 +1317,15 @@ public class TetrisGame : MonoBehaviour
                 float bx = px + 50f;
                 for (int i = 0; i < ColorNames.Length; i++)
                 {
-                    if (GUI.Button(new Rect(bx, py + 72f + i * 62f, bw, 50f), ColorNames[i], buttonStyle))
+                    if (UiButton(new Rect(bx, py + 72f + i * 62f, bw, 50f), ColorNames[i], buttonStyle))
                     {
                         pickerIndex = i;
                         state = State.ColorPicker;
                     }
                 }
 
-                if (GUI.Button(new Rect(bx, py + 326f, bw, 48f), "RESET COLORS", buttonStyle)) ResetColors();
-                if (GUI.Button(new Rect(bx, py + panelH - 68f, bw, 46f), "BACK", buttonStyle)) state = State.Settings;
+                if (UiButton(new Rect(bx, py + 326f, bw, 48f), "RESET COLORS", buttonStyle)) ResetColors();
+                if (UiButton(new Rect(bx, py + panelH - 68f, bw, 46f), "BACK", buttonStyle)) state = State.Settings;
                 break;
             }
 
@@ -1354,13 +1379,14 @@ public class TetrisGame : MonoBehaviour
                     GUI.color = Color.white;
                     if (GUI.Button(r, GUIContent.none, blankButtonStyle))
                     {
+                        PlaySfx(clickClip, 0.7f);
                         customColors[pickerIndex] = PresetColors[i];
                         c = PresetColors[i];
                         OnColorChanged();
                     }
                 }
 
-                if (GUI.Button(new Rect(px + 60, py + panelH - 70f, panelW - 120, 46f), "BACK", buttonStyle)) state = State.Colors;
+                if (UiButton(new Rect(px + 60, py + panelH - 70f, panelW - 120, 46f), "BACK", buttonStyle)) state = State.Colors;
                 break;
             }
 
@@ -1384,7 +1410,7 @@ public class TetrisGame : MonoBehaviour
                 }
 
                 float bw = panelW - 120f;
-                if (GUI.Button(new Rect(px + 60, py + panelH - 76f, bw, 46f), "BACK", buttonStyle)) state = State.Menu;
+                if (UiButton(new Rect(px + 60, py + panelH - 76f, bw, 46f), "BACK", buttonStyle)) state = State.Menu;
                 break;
             }
 
@@ -1414,8 +1440,8 @@ public class TetrisGame : MonoBehaviour
 
                     float bw = panelW - 120f;
                     float bx = px + 60f;
-                    if (GUI.Button(new Rect(bx, py + 96, bw, 52), "RESUME", buttonStyle)) state = State.Playing;
-                    if (GUI.Button(new Rect(bx, py + 162, bw, 52), "MENU", buttonStyle)) GoMenu();
+                    if (UiButton(new Rect(bx, py + 96, bw, 52), "RESUME", buttonStyle)) state = State.Playing;
+                    if (UiButton(new Rect(bx, py + 162, bw, 52), "MENU", buttonStyle)) GoMenu();
                 }
 
                 if (state == State.GameOver)
@@ -1440,8 +1466,8 @@ public class TetrisGame : MonoBehaviour
 
                     float bw = panelW - 120f;
                     float bx = px + 60f;
-                    if (GUI.Button(new Rect(bx, py + 136, bw, 52), "PLAY AGAIN", buttonStyle)) StartGame(difficultyIndex, multiplayer);
-                    if (GUI.Button(new Rect(bx, py + 202, bw, 52), "MENU", buttonStyle)) GoMenu();
+                    if (UiButton(new Rect(bx, py + 136, bw, 52), "PLAY AGAIN", buttonStyle)) StartGame(difficultyIndex, multiplayer);
+                    if (UiButton(new Rect(bx, py + 202, bw, 52), "MENU", buttonStyle)) GoMenu();
                     UiLabel(new Rect(px, py + panelH - 56, panelW, 24), "press R to play again", smallStyle);
                 }
                 break;
