@@ -132,12 +132,15 @@ public class TetrisGame : MonoBehaviour
 
     static readonly string[] DifficultyNames = { "EASY", "MEDIUM", "HARD", "GOD" };
     static readonly float[] DifficultyIntervals = { 0.85f, 0.55f, 0.35f, 0.0055f };
+    // Picture names match the Shapes order: I, O, T, S, Z, J, L.
+    static readonly string[] PieceNames = { "I", "O", "T", "S", "Z", "J", "L" };
 
     State state = State.Menu;
     bool multiplayer;
 
     Camera cam;
     Sprite blockSprite;
+    readonly Sprite[] pieceSprites = new Sprite[7];
     Color[] palette;
     Color[] basePalette;
     readonly Color[] customColors = new Color[4];
@@ -218,6 +221,7 @@ public class TetrisGame : MonoBehaviour
         LoadLeaderboard();
         LoadColors();
         blockSprite = LoadBlockSprite();
+        LoadPieceSprites();
         SetupCamera();
         ClearLeftovers();
         state = State.Menu;
@@ -245,6 +249,34 @@ public class TetrisGame : MonoBehaviour
         tex.wrapMode = TextureWrapMode.Clamp;
         tex.filterMode = FilterMode.Bilinear;
         return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), tex.width);
+    }
+
+    // Loads the uploaded picture of each piece for its blocks.
+    void LoadPieceSprites()
+    {
+        for (int i = 0; i < PieceNames.Length; i++)
+        {
+            Texture2D tex = Resources.Load<Texture2D>("Textures/Piece" + PieceNames[i]);
+            if (tex == null) continue;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            pieceSprites[i] = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), tex.width);
+        }
+    }
+
+    // Uses the piece picture unless the player picked a custom block color.
+    Sprite CellSprite(int value)
+    {
+        int i = value - 1;
+        if (!blocksCustom && i >= 0 && i < pieceSprites.Length && pieceSprites[i] != null) return pieceSprites[i];
+        return blockSprite;
+    }
+
+    Color CellColor(int value)
+    {
+        int i = value - 1;
+        if (!blocksCustom && i >= 0 && i < pieceSprites.Length && pieceSprites[i] != null) return Color.white;
+        return palette[value];
     }
 
     Sprite MakeSquareSprite()
@@ -600,7 +632,9 @@ public class TetrisGame : MonoBehaviour
         {
             for (int y = 0; y < Height; y++)
             {
-                p.cells[x, y].color = palette[p.board[x, y]];
+                int v = p.board[x, y];
+                p.cells[x, y].sprite = CellSprite(v);
+                p.cells[x, y].color = CellColor(v);
             }
         }
 
@@ -619,7 +653,8 @@ public class TetrisGame : MonoBehaviour
                     continue;
                 }
                 g.enabled = true;
-                Color gc = palette[p.shapeColour];
+                g.sprite = CellSprite(p.shapeColour);
+                Color gc = CellColor(p.shapeColour);
                 gc.a = 0.22f;
                 g.color = gc;
                 g.transform.localPosition = CellLocal(p.pos.x + p.shape[i, 0], landY + p.shape[i, 1]);
@@ -634,7 +669,8 @@ public class TetrisGame : MonoBehaviour
                     continue;
                 }
                 s.enabled = true;
-                s.color = palette[p.shapeColour];
+                s.sprite = CellSprite(p.shapeColour);
+                s.color = CellColor(p.shapeColour);
                 s.transform.localPosition = CellLocal(p.pos.x + p.shape[i, 0], p.pos.y + p.shape[i, 1]);
             }
         }
@@ -660,7 +696,8 @@ public class TetrisGame : MonoBehaviour
                 continue;
             }
             nb.enabled = true;
-            nb.color = palette[nextColour];
+            nb.sprite = CellSprite(nextColour);
+            nb.color = CellColor(nextColour);
             float cx = p.panelX + nextShape[i, 0] - (nextSize - 1) * 0.5f;
             float cy = 5f + nextShape[i, 1];
             nb.transform.localPosition = new Vector3(cx, cy, 0f);
@@ -954,15 +991,9 @@ public class TetrisGame : MonoBehaviour
         panelBg = MakeRoundedFill(64, 8,
             Color.Lerp(bg, contrast, 0.06f), Color.Lerp(bg, Color.black, 0.20f),
             Color.Lerp(bg, contrast, 0.20f), 1.2f);
-        buttonBg = MakeRoundedFill(48, 5,
-            Color.Lerp(btn, Color.white, 0.20f), Color.Lerp(btn, Color.black, 0.42f),
-            Color.Lerp(btn, Color.white, 0.42f), 1.2f);
-        buttonHoverBg = MakeRoundedFill(48, 5,
-            Color.Lerp(btn, Color.white, 0.34f), Color.Lerp(btn, Color.black, 0.12f),
-            Color.Lerp(btn, Color.white, 0.62f), 1.2f);
-        buttonActiveBg = MakeRoundedFill(48, 5,
-            Color.Lerp(btn, Color.black, 0.30f), Color.Lerp(btn, Color.black, 0.05f),
-            Color.Lerp(btn, Color.white, 0.50f), 1.2f);
+        buttonBg = MakeGlossButton(64, 8, btn, 0f);
+        buttonHoverBg = MakeGlossButton(64, 8, btn, 0.22f);
+        buttonActiveBg = MakeGlossButton(64, 8, btn, -0.25f);
         glowTex = MakeGlow(64, title);
         panelStyle.normal.background = panelBg;
         buttonStyle.normal.background = buttonBg;
@@ -1025,6 +1056,45 @@ public class TetrisGame : MonoBehaviour
         buttonHoverBg = null;
         buttonActiveBg = null;
         glowTex = null;
+    }
+
+    // Glossy rounded button that matches the neon block pictures.
+    Texture2D MakeGlossButton(int size, int radius, Color color, float lift)
+    {
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+        tex.hideFlags = HideFlags.HideAndDontSave;
+        Color[] px = new Color[size * size];
+        float half = size * 0.5f;
+        float inner = half - radius - 0.5f;
+        Color baseCol = Color.Lerp(color, Color.white, 0.15f);
+        if (lift > 0f) baseCol = Color.Lerp(baseCol, Color.white, lift);
+        if (lift < 0f) baseCol = Color.Lerp(baseCol, Color.black, -lift);
+        Color top = Color.Lerp(baseCol, Color.white, 0.42f);
+        Color bottom = Color.Lerp(baseCol, Color.black, 0.40f);
+        Color rim = Color.Lerp(baseCol, Color.white, 0.75f);
+        Color shine = Color.Lerp(baseCol, Color.white, 0.70f);
+        for (int y = 0; y < size; y++)
+        {
+            float fy = (y + 0.5f) / size;
+            Color fill = Color.Lerp(bottom, top, fy);
+            // Soft gloss band on the upper half.
+            float gloss = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.95f, 0.60f, fy)) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.28f, 0.42f, fy));
+            fill = Color.Lerp(fill, shine, gloss * 0.30f);
+            for (int x = 0; x < size; x++)
+            {
+                float qx = Mathf.Max(Mathf.Abs(x + 0.5f - half) - inner, 0f);
+                float qy = Mathf.Max(Mathf.Abs(y + 0.5f - half) - inner, 0f);
+                float d = Mathf.Sqrt(qx * qx + qy * qy) - radius;
+                Color c = d > -3f ? rim : fill;
+                c.a = Mathf.Clamp01(0.5f - d);
+                px[y * size + x] = c;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
     }
 
     // Rounded box with a vertical gradient and a thin border.
