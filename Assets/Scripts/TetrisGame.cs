@@ -200,6 +200,8 @@ public class TetrisGame : MonoBehaviour
     Texture2D whiteTex;
     Texture2D glowTex;
     Texture2D panelBg;
+    Texture2D previewBg;
+    GUIStyle previewPanelStyle;
     Texture2D buttonBg;
     Texture2D buttonHoverBg;
     Texture2D buttonActiveBg;
@@ -1172,6 +1174,7 @@ public class TetrisGame : MonoBehaviour
 
         panelStyle = new GUIStyle();
         panelStyle.border = new RectOffset(12, 12, 12, 12);
+        previewPanelStyle = new GUIStyle(panelStyle);
         buttonStyle.border = new RectOffset(10, 10, 10, 10);
 
         blankButtonStyle = new GUIStyle(GUI.skin.button);
@@ -1261,6 +1264,10 @@ public class TetrisGame : MonoBehaviour
         buttonActiveBg = MakeGlossButton(64, 8, btn, -0.25f);
         glowTex = MakeGlow(64, title);
         panelStyle.normal.background = panelBg;
+        previewBg = MakeRoundedFill(64, 8,
+            Color.Lerp(bg, contrast, 0.06f), Color.Lerp(bg, Color.black, 0.20f),
+            Color.Lerp(bg, contrast, 0.20f), 1.2f, 0.55f);
+        previewPanelStyle.normal.background = previewBg;
         buttonStyle.normal.background = buttonBg;
         buttonStyle.hover.background = buttonHoverBg;
         buttonStyle.active.background = buttonActiveBg;
@@ -1312,11 +1319,13 @@ public class TetrisGame : MonoBehaviour
     void DestroyThemeTextures()
     {
         if (panelBg != null) Destroy(panelBg);
+        if (previewBg != null) Destroy(previewBg);
         if (buttonBg != null) Destroy(buttonBg);
         if (buttonHoverBg != null) Destroy(buttonHoverBg);
         if (buttonActiveBg != null) Destroy(buttonActiveBg);
         if (glowTex != null) Destroy(glowTex);
         panelBg = null;
+        previewBg = null;
         buttonBg = null;
         buttonHoverBg = null;
         buttonActiveBg = null;
@@ -1363,7 +1372,7 @@ public class TetrisGame : MonoBehaviour
     }
 
     // Rounded box with a vertical gradient and a thin border.
-    Texture2D MakeRoundedFill(int size, int radius, Color top, Color bottom, Color border, float borderPx)
+    Texture2D MakeRoundedFill(int size, int radius, Color top, Color bottom, Color border, float borderPx, float alpha = 1f)
     {
         Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
         tex.wrapMode = TextureWrapMode.Clamp;
@@ -1381,7 +1390,7 @@ public class TetrisGame : MonoBehaviour
                 float qy = Mathf.Max(Mathf.Abs(y + 0.5f - half) - inner, 0f);
                 float d = Mathf.Sqrt(qx * qx + qy * qy) - radius;
                 Color c = d > -borderPx ? border : fill;
-                c.a = Mathf.Clamp01(0.5f - d);
+                c.a = Mathf.Clamp01(0.5f - d) * alpha;
                 px[y * size + x] = c;
             }
         }
@@ -1459,7 +1468,7 @@ public class TetrisGame : MonoBehaviour
             Player p = players[i];
             bool right = players.Count > 1 && i == 1;
             float w = Mathf.Clamp(Screen.width * 0.2f, 200f, 264f);
-            const float h = 148f;
+            const float h = 170f;
             float x = right ? Screen.width - w - 18f : 18f;
             float y = 18f;
             Rect r = new Rect(x, y, w, h);
@@ -1474,16 +1483,22 @@ public class TetrisGame : MonoBehaviour
             Color tc = titleStyle.normal.textColor;
             GUI.color = new Color(tc.r, tc.g, tc.b, 0.9f);
             GUI.DrawTexture(new Rect(x + 14f, y + 16f, 4f, h - 32f), whiteTex);
+            Color cc = labelStyle.normal.textColor;
+            GUI.color = new Color(cc.r, cc.g, cc.b, 0.25f);
+            GUI.DrawTexture(new Rect(x + 30f, y + 106f, w - 46f, 1f), whiteTex);
             GUI.color = Color.white;
 
             string tag = players.Count > 1 ? (i == 0 ? "PLAYER 1" : "PLAYER 2") : "SOLO";
             if (p.dead) tag += "  - OUT";
             UiLabel(new Rect(x + 30f, y + 10f, w - 44f, 22f), tag, smallStyle);
-            UiLabel(new Rect(x + 30f, y + 34f, w - 44f, 18f), "SCORE", smallStyle);
-            UiLabel(new Rect(x + 30f, y + 50f, w - 44f, 42f), p.score.ToString(), hudValueStyle);
-            string bottom = "LINES " + p.lines;
-            if (p.combo > 1) bottom += "    COMBO x" + p.combo;
-            UiLabel(new Rect(x + 30f, y + 104f, w - 44f, 26f), bottom, labelStyle);
+            UiLabel(new Rect(x + 30f, y + 36f, w - 44f, 22f), "SCORE", smallStyle);
+            UiLabel(new Rect(x + 30f, y + 56f, w - 44f, 48f), p.score.ToString(), hudValueStyle);
+
+            float col2 = x + 150f;
+            UiLabel(new Rect(x + 30f, y + 116f, 110f, 20f), "LINES", smallStyle);
+            UiLabel(new Rect(x + 30f, y + 136f, 110f, 28f), p.lines.ToString(), labelStyle);
+            UiLabel(new Rect(col2, y + 116f, 100f, 20f), "COMBO", smallStyle);
+            UiLabel(new Rect(col2, y + 136f, 100f, 28f), "x" + p.combo, labelStyle);
         }
     }
 
@@ -1836,7 +1851,7 @@ public class TetrisGame : MonoBehaviour
                 GUI.DrawTexture(new Rect(r.x - 20f, r.y - 20f, r.width + 40f, r.height + 40f), glowTex);
                 GUI.color = Color.white;
             }
-            GUI.Box(r, GUIContent.none, panelStyle);
+            GUI.Box(r, GUIContent.none, previewPanelStyle);
             UiLabel(new Rect(r.x, r.y + 6f, r.width, 24f), "NEXT", titleStyle);
         }
     }
