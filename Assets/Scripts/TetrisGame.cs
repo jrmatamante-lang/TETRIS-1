@@ -16,6 +16,8 @@ public class TetrisGame : MonoBehaviour
     const string LeaderboardKey = "Tetris.Leaderboard";
     const string ColorPrefsPrefix = "Tetris.Color.";
     const string BlocksCustomKey = "Tetris.BlocksCustom";
+    const string MusicVolumeKey = "Tetris.Volume.Music";
+    const string SfxVolumeKey = "Tetris.Volume.Sfx";
     const int LeaderboardSize = 5;
     const float RepeatDelay = 0.18f;   // wait before a held key repeats
     const float RepeatRate = 0.055f;   // time between repeats
@@ -156,6 +158,8 @@ public class TetrisGame : MonoBehaviour
     readonly List<int> leaderboard = new List<int>();
 
     bool particlesEnabled = true;
+    float musicVolume = 0.5f;
+    float sfxVolume = 0.7f;
     string resultText = string.Empty;
     bool scoreSaved;
 
@@ -286,7 +290,9 @@ public class TetrisGame : MonoBehaviour
         musicSource.clip = clip;
         musicSource.loop = true;
         musicSource.playOnAwake = false;
-        musicSource.volume = 0.5f;
+        musicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(MusicVolumeKey, 0.5f));
+        sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(SfxVolumeKey, 0.7f));
+        musicSource.volume = musicVolume;
         musicSource.spatialBlend = 0f;
         musicSource.Play();
 
@@ -301,7 +307,7 @@ public class TetrisGame : MonoBehaviour
     void PlaySfx(AudioClip clip, float volume)
     {
         if (sfxSource == null || clip == null) return;
-        sfxSource.PlayOneShot(clip, volume);
+        sfxSource.PlayOneShot(clip, volume * sfxVolume);
     }
 
     // Button that also plays the click sound when pressed.
@@ -1273,7 +1279,7 @@ public class TetrisGame : MonoBehaviour
             case State.Settings:
             {
                 float panelW = 460f;
-                float panelH = 380f;
+                float panelH = 520f;
                 float px = cx - panelW * 0.5f;
                 float py = Screen.height * 0.5f - panelH * 0.5f;
                 GUI.Box(new Rect(px, py, panelW, panelH), GUIContent.none, panelStyle);
@@ -1282,25 +1288,45 @@ public class TetrisGame : MonoBehaviour
                 float bw = panelW - 100f;
                 float bx = px + 50f;
 
+                // Volume sliders for music and sound effects.
+                UiLabel(new Rect(bx, py + 70, bw, 26), "MUSIC VOLUME: " + Mathf.RoundToInt(musicVolume * 100f) + "%", labelStyle);
+                float mv = GUI.HorizontalSlider(new Rect(bx, py + 102, bw, 24), musicVolume, 0f, 1f);
+                if (Mathf.Abs(mv - musicVolume) > 0.0005f)
+                {
+                    musicVolume = mv;
+                    if (musicSource != null) musicSource.volume = musicVolume;
+                    PlayerPrefs.SetFloat(MusicVolumeKey, musicVolume);
+                    PlayerPrefs.Save();
+                }
+
+                UiLabel(new Rect(bx, py + 142, bw, 26), "SFX VOLUME: " + Mathf.RoundToInt(sfxVolume * 100f) + "%", labelStyle);
+                float sv = GUI.HorizontalSlider(new Rect(bx, py + 174, bw, 24), sfxVolume, 0f, 1f);
+                if (Mathf.Abs(sv - sfxVolume) > 0.0005f)
+                {
+                    sfxVolume = sv;
+                    PlayerPrefs.SetFloat(SfxVolumeKey, sfxVolume);
+                    PlayerPrefs.Save();
+                }
+
                 string particlesText = "LINE PARTICLES: " + (particlesEnabled ? "ON" : "OFF");
-                if (UiButton(new Rect(bx, py + 80f, bw, 52f), particlesText, buttonStyle))
+                if (UiButton(new Rect(bx, py + 226f, bw, 46f), particlesText, buttonStyle))
                 {
                     particlesEnabled = !particlesEnabled;
                 }
 
-                if (UiButton(new Rect(bx, py + 146f, bw, 52f), "CUSTOMIZE COLORS", buttonStyle))
+                if (UiButton(new Rect(bx, py + 282f, bw, 46f), "CUSTOMIZE COLORS", buttonStyle))
                 {
                     state = State.Colors;
                 }
 
-                if (UiButton(new Rect(bx, py + 212f, bw, 52f), "RESET LEADERBOARD", buttonStyle))
+                if (UiButton(new Rect(bx, py + 338f, bw, 46f), "RESET LEADERBOARD", buttonStyle))
                 {
                     leaderboard.Clear();
                     PlayerPrefs.DeleteKey(LeaderboardKey);
                     PlayerPrefs.Save();
                 }
 
-                if (UiButton(new Rect(bx, py + panelH - 74f, bw, 46f), "BACK", buttonStyle)) state = State.Menu;
+                if (UiButton(new Rect(bx, py + panelH - 68f, bw, 44f), "BACK", buttonStyle)) state = State.Menu;
                 break;
             }
 
