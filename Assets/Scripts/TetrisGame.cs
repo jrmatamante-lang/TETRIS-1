@@ -48,6 +48,19 @@ public class TetrisGame : MonoBehaviour
         public int combo;
     }
 
+    // Floating glow dot that moves in the background and reacts to the mouse.
+    class BgDot
+    {
+        public SpriteRenderer sr;
+        public Vector3 drift;
+        public Vector3 kick;
+        public float size;
+        public Color color;
+    }
+
+    readonly List<BgDot> bgDots = new List<BgDot>();
+    Sprite bgDotSprite;
+
     // A key that fires on the first press, then fires again while it is held.
     class HoldKey
     {
@@ -238,6 +251,7 @@ public class TetrisGame : MonoBehaviour
         SetupMusic();
         SetupCamera();
         ClearLeftovers();
+        SetupBackground();
         state = State.Menu;
     }
 
@@ -368,6 +382,114 @@ public class TetrisGame : MonoBehaviour
         cam.transform.rotation = Quaternion.identity;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.05f, 0.05f, 0.07f);
+    }
+
+    // Interactive background: soft glow dots that float, run away from the mouse and burst on click.
+    void SetupBackground()
+    {
+        bgDots.Clear();
+        bgDotSprite = MakeSoftDotSprite();
+        for (int i = 0; i < 70; i++)
+        {
+            GameObject go = new GameObject("BgDot" + i);
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(Random.Range(-24f, 24f), Random.Range(-14f, 14f), 0f);
+            float size = Random.Range(0.14f, 0.6f);
+            go.transform.localScale = new Vector3(size, size, 1f);
+
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = bgDotSprite;
+            sr.sortingOrder = -10;
+            Color c = palette[Random.Range(1, palette.Length)];
+            c.a = Random.Range(0.08f, 0.22f);
+            sr.color = c;
+
+            BgDot dot = new BgDot();
+            dot.sr = sr;
+            dot.size = size;
+            dot.color = c;
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float speed = Random.Range(0.12f, 0.42f);
+            dot.drift = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * speed;
+            bgDots.Add(dot);
+        }
+    }
+
+    Sprite MakeSoftDotSprite()
+    {
+        int n = 64;
+        Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        for (int y = 0; y < n; y++)
+        {
+            for (int x = 0; x < n; x++)
+            {
+                float dx = (x + 0.5f) / n * 2f - 1f;
+                float dy = (y + 0.5f) / n * 2f - 1f;
+                float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                a *= a;
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);
+    }
+
+    void UpdateBackground()
+    {
+        if (cam == null || bgDots.Count == 0) return;
+        float dt = Time.deltaTime;
+        float halfW = cam.orthographicSize * cam.aspect + 1.5f;
+        float halfH = cam.orthographicSize + 1.5f;
+
+        Vector3 mouse = cam.ScreenToWorldPoint(new Vector3(Input.mousePosition.x, Input.mousePosition.y, -cam.transform.position.z));
+        mouse.z = 0f;
+        bool clicked = Input.GetMouseButtonDown(0);
+        const float touchRadius = 4.5f;
+        const float burstRadius = 10f;
+
+        for (int i = 0; i < bgDots.Count; i++)
+        {
+            BgDot d = bgDots[i];
+            if (d.sr == null) continue;
+
+            Vector3 pos = d.sr.transform.localPosition;
+            Vector3 diff = pos - mouse;
+            float dist = diff.magnitude;
+            if (dist > 0.001f)
+            {
+                Vector3 dir = diff / dist;
+                // Push away while the mouse is near.
+                if (dist < touchRadius)
+                {
+                    d.kick += dir * (1f - dist / touchRadius) * 26f * dt;
+                }
+                // Click makes a shock wave across the background.
+                if (clicked && dist < burstRadius)
+                {
+                    d.kick += dir * (1f - dist / burstRadius) * 14f;
+                }
+            }
+
+            d.kick *= 1f - Mathf.Min(1f, 2.4f * dt);
+            pos += (d.drift + d.kick) * dt;
+
+            // Wrap around the screen edge.
+            if (pos.x > halfW) pos.x -= halfW * 2f;
+            if (pos.x < -halfW) pos.x += halfW * 2f;
+            if (pos.y > halfH) pos.y -= halfH * 2f;
+            if (pos.y < -halfH) pos.y += halfH * 2f;
+            d.sr.transform.localPosition = pos;
+
+            // Grow and glow when the mouse is close.
+            float react = Mathf.Clamp01(1f - dist / touchRadius);
+            float pulse = 1f + 0.12f * Mathf.Sin(Time.time * 2f + i) + 0.9f * react;
+            d.sr.transform.localScale = new Vector3(d.size * pulse, d.size * pulse, 1f);
+            Color c = d.color;
+            c.a = Mathf.Clamp01(d.color.a * (1f + 1.6f * react));
+            d.sr.color = c;
+        }
     }
 
     // Keeps all boards in view, also after a window resize.
@@ -816,6 +938,7 @@ public class TetrisGame : MonoBehaviour
     void Update()
     {
         UpdateSparks();
+        UpdateBackground();
         if (state == State.Playing) UpdateComboPopups();
         if (shakeTime > 0f) shakeTime = Mathf.Max(0f, shakeTime - Time.deltaTime);
         UpdateCameraView();
