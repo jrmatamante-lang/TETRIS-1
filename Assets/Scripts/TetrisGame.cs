@@ -753,12 +753,16 @@ public class TetrisGame : MonoBehaviour
             StartShake(0.45f + 0.25f * (cleared - 1), 0.34f + 0.07f * (cleared - 1));
             p.lines += cleared;
             p.combo++;
-            p.score += cleared * 100 * cleared;
+            // Clear 2 rows or more at once to get a score multiplier: x2, x4, x8.
+            int multiplier = 1 << (cleared - 1);
+            int gained = cleared * 100 * multiplier;
             if (p.combo > 1)
             {
-                p.score += (p.combo - 1) * 50 * cleared;
+                gained += (p.combo - 1) * 50 * cleared * multiplier;
                 SpawnComboPopup(p);
             }
+            p.score += gained;
+            if (multiplier > 1) SpawnMultiplierPopup(p, multiplier);
         }
         else
         {
@@ -768,10 +772,20 @@ public class TetrisGame : MonoBehaviour
 
     void SpawnComboPopup(Player p)
     {
+        SpawnPopup(p, "COMBO x" + p.combo, 7f, 0.9f);
+    }
+
+    void SpawnMultiplierPopup(Player p, int multiplier)
+    {
+        SpawnPopup(p, "SCORE x" + multiplier, 5.2f, 1.1f);
+    }
+
+    void SpawnPopup(Player p, string text, float yOffset, float life)
+    {
         ComboPopup popup = new ComboPopup();
-        popup.text = "COMBO x" + p.combo;
-        popup.world = p.root.position + new Vector3(0f, 7f, 0f);
-        popup.life = 0.9f;
+        popup.text = text;
+        popup.world = p.root.position + new Vector3(0f, yOffset, 0f);
+        popup.life = life;
         popup.combo = p.combo;
         comboPopups.Add(popup);
     }
