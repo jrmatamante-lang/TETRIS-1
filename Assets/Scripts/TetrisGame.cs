@@ -159,6 +159,8 @@ public class TetrisGame : MonoBehaviour
     string resultText = string.Empty;
     bool scoreSaved;
 
+    AudioSource musicSource;
+
     Font gameFont;
     GUIStyle labelStyle;
     GUIStyle titleStyle;
@@ -222,6 +224,7 @@ public class TetrisGame : MonoBehaviour
         LoadColors();
         blockSprite = LoadBlockSprite();
         LoadPieceSprites();
+        SetupMusic();
         SetupCamera();
         ClearLeftovers();
         state = State.Menu;
@@ -262,6 +265,27 @@ public class TetrisGame : MonoBehaviour
             tex.filterMode = FilterMode.Bilinear;
             pieceSprites[i] = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), tex.width);
         }
+    }
+
+    // Plays the background music in a loop for the whole session.
+    void SetupMusic()
+    {
+        AudioClip clip = Resources.Load<AudioClip>("Music/Tetris BGM");
+        if (clip == null) return;
+
+        // Sound needs a listener in the scene.
+        if (FindObjectOfType<AudioListener>() == null)
+        {
+            gameObject.AddComponent<AudioListener>();
+        }
+
+        musicSource = gameObject.AddComponent<AudioSource>();
+        musicSource.clip = clip;
+        musicSource.loop = true;
+        musicSource.playOnAwake = false;
+        musicSource.volume = 0.5f;
+        musicSource.spatialBlend = 0f;
+        musicSource.Play();
     }
 
     // Uses the piece picture unless the player picked a custom block color.
